@@ -1,5 +1,7 @@
-# Render Blueprint for the Booking Portal Dev workspace.
-# Describes the services as they exist today; secret values are set in the Render dashboard.
+# Render Blueprint for the backend in the Booking Portal Dev workspace.
+# Describes the service as it exists today; secret values are set in the Render dashboard.
+# The UI service has its own Blueprint in the booking-ui repo.
+# Every variable is explained in CONFIG.md.
 services:
   - type: web
     name: booking-system-backend
@@ -8,21 +10,13 @@ services:
       url: docker.io/brunamoura/booking-system-image:latest
     plan: free
     region: frankfurt
-    autoDeploy: false
+    autoDeployTrigger: "off"
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: dev
       - key: ALLOWED_ORIGINS
         value: https://booking-ui-d6mq.onrender.com,https://booking-ui-d6mq-pr-*.onrender.com
-      - key: ADMIN_BOOTSTRAP_EMAIL
-        sync: false
-      - key: ADMIN_BOOTSTRAP_PASSWORD
-        sync: false
       - key: JWT_SECRET
-        sync: false
-      - key: EMAIL_ADDRESS
-        sync: false
-      - key: EMAIL_PASSWORD
         sync: false
       - key: POSTGRES_HOST
         sync: false
@@ -34,21 +28,25 @@ services:
         sync: false
       - key: POSTGRES_PASSWORD
         sync: false
+      - key: EMAIL_ADDRESS
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
+      - key: EMAIL_SMTP_SERVER
+        value: smtp.resend.com
+      - key: EMAIL_SMTP_PORT
+        value: "465"
+      - key: EMAIL_SMTP_TRANSPORT_STRATEGY
+        value: SMTPS
+      - key: EMAIL_SMTP_USERNAME
+        value: resend
+      - key: EMAIL_REPLY_TO
+        sync: false
       - key: PASSWORD_RESET_URL
         sync: false
-
-  - type: web
-    name: booking-ui
-    runtime: node
-    repo: https://github.com/BBGMoura/booking-ui
-    branch: main
-    buildCommand: npm install && npm run build
-    startCommand: npm run start
-    plan: free
-    region: frankfurt
-    autoDeployTrigger: commit
-    previews:
-      generation: automatic
-    envVars:
-      - key: NEXT_PUBLIC_API_URL
-        value: https://booking-system-backed.onrender.com
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        sync: false
