@@ -15,7 +15,7 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: dev
       - key: ALLOWED_ORIGINS
-        value: https://booking-ui-d6mq.onrender.com,https://booking-ui-d6mq-pr-*.onrender.com
+        value: http://localhost:3000,https://booking-ui-d6mq.onrender.com,https://booking-ui-pr-*.onrender.com
       - key: JWT_SECRET
         sync: false
       - key: POSTGRES_HOST
