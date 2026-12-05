@@ -85,7 +85,7 @@ The frontend origins allowed to call the API are set with `ALLOWED_ORIGINS` (pro
 `allowed.origins`): a comma-separated list, e.g.
 
 ```
-ALLOWED_ORIGINS=http://localhost:3000,https://booking-ui-d6mq.onrender.com,https://booking-ui-d6mq-pr-*.onrender.com
+ALLOWED_ORIGINS=http://localhost:3000,https://booking-ui-d6mq.onrender.com,https://booking-ui-pr-*.onrender.com
 ```
 
 Entries may contain `*` wildcards (useful for per-PR preview deployments). Whitespace around
