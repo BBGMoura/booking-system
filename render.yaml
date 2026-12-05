@@ -1,0 +1,52 @@
+# Render Blueprint for the backend in the Booking Portal Dev workspace.
+# Describes the service as it exists today; secret values are set in the Render dashboard.
+# The UI service has its own Blueprint in the booking-ui repo.
+# Every variable is explained in CONFIG.md.
+services:
+  - type: web
+    name: booking-system-backend
+    runtime: image
+    image:
+      url: docker.io/brunamoura/booking-system-image:latest
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: dev
+      - key: ALLOWED_ORIGINS
+        value: https://booking-ui-d6mq.onrender.com,https://booking-ui-d6mq-pr-*.onrender.com
+      - key: JWT_SECRET
+        sync: false
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: EMAIL_ADDRESS
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
+      - key: EMAIL_SMTP_SERVER
+        value: smtp.resend.com
+      - key: EMAIL_SMTP_PORT
+        value: "465"
+      - key: EMAIL_SMTP_TRANSPORT_STRATEGY
+        value: SMTPS
+      - key: EMAIL_SMTP_USERNAME
+        value: resend
+      - key: EMAIL_REPLY_TO
+        sync: false
+      - key: PASSWORD_RESET_URL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        sync: false

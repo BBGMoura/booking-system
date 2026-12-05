@@ -95,3 +95,10 @@ start. If unset, the `local` and `dev` profiles default to `http://localhost:300
 ## Configuration
 
 Which setting lives in a file, in Render or in GitHub, for each environment: see [CONFIG.md](CONFIG.md).
+
+## Deployment
+
+[`render.yaml`](render.yaml) is a Render Blueprint describing the backend service
+(`booking-system-backend`) in the dev workspace. The UI has its own Blueprint in the booking-ui
+repo. Secret values are not in git; they are set in the Render dashboard (variables marked
+`sync: false`).
