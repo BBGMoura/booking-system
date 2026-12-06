@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 
 class BookingMapperTest {
 
+  private static final int WINDOW_HOURS = 24;
+
   private BookingMapper mapper;
 
   private static final UUID BOOKING_UID = UUID.randomUUID();
@@ -63,7 +65,7 @@ class BookingMapperTest {
 
   @Test
   void mapDetail_mapsAllFieldsCorrectly() {
-    BookingDetail detail = mapper.mapDetail(booking, BookingStatusType.BOOKED);
+    BookingDetail detail = mapper.mapDetail(booking, BookingStatusType.BOOKED, WINDOW_HOURS);
 
     assertThat(detail.uid()).isEqualTo(BOOKING_UID);
     assertThat(detail.userUid()).isEqualTo(USER_UID);
@@ -80,8 +82,17 @@ class BookingMapperTest {
   }
 
   @Test
+  void mapDetail_givenBookingForAPerson_hasCancelFreeUntilOneWindowBeforeTheStart() {
+    BookingDetail detail = mapper.mapDetail(booking, BookingStatusType.BOOKED, WINDOW_HOURS);
+
+    assertThat(detail.cancelFreeUntil().toInstant())
+        .isEqualTo(FROM.minusHours(WINDOW_HOURS).toInstant());
+  }
+
+  @Test
   void mapDetail_givenStudioBooking_hasNoPersonAndIsForStudio() {
-    BookingDetail detail = mapper.mapDetail(studioBooking(), BookingStatusType.BOOKED);
+    BookingDetail detail =
+        mapper.mapDetail(studioBooking(), BookingStatusType.BOOKED, WINDOW_HOURS);
 
     assertThat(detail.userUid()).isNull();
     assertThat(detail.firstName()).isNull();
@@ -89,6 +100,7 @@ class BookingMapperTest {
     assertThat(detail.classType()).isEqualTo(ClassType.UNAVAILABLE);
     assertThat(detail.totalPrice()).isEqualByComparingTo(BigDecimal.ZERO);
     assertThat(detail.forStudio()).isTrue();
+    assertThat(detail.cancelFreeUntil()).isNull();
   }
 
   @Test
@@ -124,7 +136,7 @@ class BookingMapperTest {
             .totalPrice(BigDecimal.TEN)
             .build();
 
-    BookingDetail detail = mapper.mapDetail(unnamedBooking, BookingStatusType.BOOKED);
+    BookingDetail detail = mapper.mapDetail(unnamedBooking, BookingStatusType.BOOKED, WINDOW_HOURS);
 
     assertThat(detail.firstName()).isNull();
     assertThat(detail.lastName()).isNull();
@@ -132,7 +144,7 @@ class BookingMapperTest {
 
   @Test
   void mapDetail_reflectsCancelledStatus() {
-    BookingDetail detail = mapper.mapDetail(booking, BookingStatusType.CANCELLED);
+    BookingDetail detail = mapper.mapDetail(booking, BookingStatusType.CANCELLED, WINDOW_HOURS);
 
     assertThat(detail.status()).isEqualTo(BookingStatusType.CANCELLED);
   }

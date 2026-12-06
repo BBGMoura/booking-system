@@ -1,6 +1,7 @@
 package com.acs.bookingsystem.booking.service;
 
 import com.acs.bookingsystem.booking.BookingWithStatus;
+import com.acs.bookingsystem.booking.LateCancellationRule;
 import com.acs.bookingsystem.booking.entity.Booking;
 import com.acs.bookingsystem.booking.enums.BookingStatusType;
 import com.acs.bookingsystem.booking.enums.Room;
@@ -17,9 +18,12 @@ import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
 import com.acs.bookingsystem.danceclass.service.DanceClassService;
 import com.acs.bookingsystem.payment.PriceCalculator;
+import com.acs.bookingsystem.settings.service.StudioSettingsService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +48,8 @@ public class BookingService {
   private final BookingValidator bookingValidator;
   private final DanceClassService danceClassService;
   private final AdvisoryLockRepository advisoryLockRepository;
+  private final StudioSettingsService settingsService;
+  private final Clock clock;
 
   public BookingWithStatus getBookingByUid(UUID uid) {
     Booking booking = fetchBookingByUid(uid);
@@ -208,17 +214,45 @@ public class BookingService {
     return danceClassService.getActiveDanceClass(type, bookedFor.getRole());
   }
 
+  /** Returns whether the cancellation is charged, i.e. late under the current window. */
   @Transactional
-  public void cancelBookingByUserId(UUID bookingUid, Long userId) {
-    Booking booking = fetchBookingByUidAndUser(bookingUid, userId);
-    bookingStatusService.save(booking, booking.getBookedFor(), BookingStatusType.CANCELLED);
+  public boolean cancelBookingByUserId(UUID bookingUid, Long userId) {
+    Booking booking =
+        bookingRepository
+            .findByUidAndBookedForIdForUpdate(bookingUid, userId)
+            .orElseThrow(() -> bookingNotFound(bookingUid));
+    return cancel(booking, booking.getBookedFor());
   }
 
+  /** Returns whether the cancellation is charged, i.e. late under the current window. */
   @Transactional
   @PreAuthorize("hasRole('ROLE_ADMIN')")
-  public void cancelBooking(UUID bookingUid, User admin) {
-    Booking booking = fetchBookingByUid(bookingUid);
-    bookingStatusService.save(booking, admin, BookingStatusType.CANCELLED);
+  public boolean cancelBooking(UUID bookingUid, User admin) {
+    Booking booking =
+        bookingRepository
+            .findByUidForUpdate(bookingUid)
+            .orElseThrow(() -> bookingNotFound(bookingUid));
+    return cancel(booking, admin);
+  }
+
+  private boolean cancel(Booking booking, User cancelledBy) {
+    // A second CANCELLED row would give invoicing a later cancellation time to read, which could
+    // turn a free cancellation into a late one. The caller has locked the booking's row, so a
+    // concurrent cancel waits here and then sees CANCELLED.
+    if (bookingStatusService.resolveStatus(booking) == BookingStatusType.CANCELLED) {
+      throw new RequestException(
+          "This booking is already cancelled.", ErrorCode.INVALID_BOOKING_REQUEST);
+    }
+    // Read once so the stored cancellation time and the charged answer can't disagree.
+    Instant cancelledAt = clock.instant();
+    bookingStatusService.save(booking, cancelledBy, BookingStatusType.CANCELLED, cancelledAt);
+    if (booking.isForStudio()) {
+      return false;
+    }
+    return LateCancellationRule.isLate(
+        booking.getBookedFrom().toInstant(),
+        cancelledAt,
+        settingsService.getSettings().getCancellationWindowHours());
   }
 
   @Transactional
@@ -240,20 +274,16 @@ public class BookingService {
   }
 
   private Booking fetchBookingByUid(UUID uid) {
-    return bookingRepository
-        .findByUid(uid)
-        .orElseThrow(
-            () ->
-                new NotFoundException(
-                    "Could not find booking " + uid, ErrorCode.INVALID_BOOKING_ID));
+    return bookingRepository.findByUid(uid).orElseThrow(() -> bookingNotFound(uid));
+  }
+
+  private static NotFoundException bookingNotFound(UUID uid) {
+    return new NotFoundException("Could not find booking " + uid, ErrorCode.INVALID_BOOKING_ID);
   }
 
   private Booking fetchBookingByUidAndUser(UUID uid, Long userId) {
     return bookingRepository
         .findByUidAndBookedForId(uid, userId)
-        .orElseThrow(
-            () ->
-                new NotFoundException(
-                    "Could not find booking " + uid, ErrorCode.INVALID_BOOKING_ID));
+        .orElseThrow(() -> bookingNotFound(uid));
   }
 }

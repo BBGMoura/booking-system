@@ -19,5 +19,6 @@ public record BookingDetail(
     OffsetDateTime dateFrom,
     OffsetDateTime dateTo,
     BigDecimal totalPrice,
-    boolean forStudio)
+    boolean forStudio,
+    OffsetDateTime cancelFreeUntil)
     implements BookingView {}

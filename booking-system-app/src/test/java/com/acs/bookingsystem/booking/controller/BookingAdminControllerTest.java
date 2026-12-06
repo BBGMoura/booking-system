@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
@@ -82,7 +83,8 @@ class BookingAdminControllerTest {
           OffsetDateTime.of(2025, 6, 2, 10, 0, 0, 0, ZoneOffset.UTC),
           OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
           BigDecimal.TEN,
-          false);
+          false,
+          OffsetDateTime.of(2025, 6, 1, 10, 0, 0, 0, ZoneOffset.UTC));
 
   @BeforeEach
   void setup() {
@@ -122,8 +124,6 @@ class BookingAdminControllerTest {
   @Test
   void givenAdmin_whenGetBookingsByUserUid_thenReturns200() throws Exception {
     stubUserBookings();
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingDetail);
 
     mockMvc
         .perform(get("/api/v1/admin/bookings/user/{userUid}", USER_UID))
@@ -137,8 +137,8 @@ class BookingAdminControllerTest {
     when(bookingService.getAllBookingsByUserUid(
             eq(USER_UID), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingDetail);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingDetail)));
   }
 
   @Test
@@ -245,11 +245,24 @@ class BookingAdminControllerTest {
   }
 
   @Test
-  void givenAdmin_whenCancelBooking_thenReturns204() throws Exception {
+  void givenAdmin_whenCancelBooking_thenReturnsChargedFalse() throws Exception {
+    when(bookingService.cancelBooking(BOOKING_UID, adminUser)).thenReturn(false);
+
     mockMvc
         .perform(delete("/api/v1/admin/bookings/{bookingUid}", BOOKING_UID))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.charged").value(false));
 
     verify(bookingService).cancelBooking(BOOKING_UID, adminUser);
+  }
+
+  @Test
+  void givenLateCancellation_whenAdminCancelsBooking_thenReturnsChargedTrue() throws Exception {
+    when(bookingService.cancelBooking(BOOKING_UID, adminUser)).thenReturn(true);
+
+    mockMvc
+        .perform(delete("/api/v1/admin/bookings/{bookingUid}", BOOKING_UID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.charged").value(true));
   }
 }
