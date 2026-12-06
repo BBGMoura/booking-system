@@ -23,6 +23,7 @@ import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -229,13 +230,21 @@ public class BookingService {
   }
 
   private boolean cancel(Booking booking, User cancelledBy) {
-    bookingStatusService.save(booking, cancelledBy, BookingStatusType.CANCELLED);
+    // A second CANCELLED row would give invoicing a later cancellation time to read, which could
+    // turn a free cancellation into a late one.
+    if (bookingStatusService.resolveStatus(booking) == BookingStatusType.CANCELLED) {
+      throw new RequestException(
+          "This booking is already cancelled.", ErrorCode.INVALID_BOOKING_REQUEST);
+    }
+    // Read once so the stored cancellation time and the charged answer can't disagree.
+    Instant cancelledAt = clock.instant();
+    bookingStatusService.save(booking, cancelledBy, BookingStatusType.CANCELLED, cancelledAt);
     if (booking.isForStudio()) {
       return false;
     }
     return LateCancellationRule.isLate(
         booking.getBookedFrom().toInstant(),
-        clock.instant(),
+        cancelledAt,
         settingsService.getSettings().getCancellationWindowHours());
   }
 

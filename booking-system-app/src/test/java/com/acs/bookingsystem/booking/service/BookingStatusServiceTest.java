@@ -52,6 +52,17 @@ class BookingStatusServiceTest {
   }
 
   @Test
+  void save_givenACreatedOnTime_usesItInsteadOfTheClock() {
+    Instant cancelledAt = Instant.parse("2025-06-01T08:00:00Z");
+
+    bookingStatusService.save(booking, user, BookingStatusType.CANCELLED, cancelledAt);
+
+    ArgumentCaptor<BookingStatus> captor = ArgumentCaptor.forClass(BookingStatus.class);
+    verify(bookingStatusRepository).save(captor.capture());
+    assertThat(captor.getValue().getCreatedOn()).isEqualTo(cancelledAt);
+  }
+
+  @Test
   void resolveStatus_returnsStatusFromRepository() {
     when(bookingStatusRepository.findLatestStatusByBookingId(booking.getId()))
         .thenReturn(Optional.of(BookingStatusType.CANCELLED));

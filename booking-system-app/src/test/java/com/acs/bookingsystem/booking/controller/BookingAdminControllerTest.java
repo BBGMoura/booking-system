@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
@@ -123,8 +124,6 @@ class BookingAdminControllerTest {
   @Test
   void givenAdmin_whenGetBookingsByUserUid_thenReturns200() throws Exception {
     stubUserBookings();
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingDetail);
 
     mockMvc
         .perform(get("/api/v1/admin/bookings/user/{userUid}", USER_UID))
@@ -138,8 +137,8 @@ class BookingAdminControllerTest {
     when(bookingService.getAllBookingsByUserUid(
             eq(USER_UID), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingDetail);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingDetail)));
   }
 
   @Test

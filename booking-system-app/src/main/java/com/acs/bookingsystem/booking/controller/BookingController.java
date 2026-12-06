@@ -65,9 +65,10 @@ public class BookingController {
       @RequestParam(required = false) OffsetDateTime dateTo,
       @RequestParam(required = false) Sort.Direction order) {
     Page<BookingView> bookings =
-        bookingService
-            .getAllBookingsByUserId(user.getId(), page, size, status, dateFrom, dateTo, order)
-            .map(b -> viewFactory.createView(b, ViewType.DETAIL));
+        viewFactory.createViews(
+            bookingService.getAllBookingsByUserId(
+                user.getId(), page, size, status, dateFrom, dateTo, order),
+            ViewType.DETAIL);
     return ResponseEntity.ok(bookings);
   }
 
@@ -78,9 +79,8 @@ public class BookingController {
       @RequestParam OffsetDateTime dateFrom,
       @RequestParam OffsetDateTime dateTo) {
     List<BookingView> bookings =
-        bookingService.getBookingsByRoomAndDates(room, dateFrom, dateTo).stream()
-            .map(b -> viewFactory.createView(b, user.getRole()))
-            .toList();
+        viewFactory.createViews(
+            bookingService.getBookingsByRoomAndDates(room, dateFrom, dateTo), user.getRole());
     return ResponseEntity.ok(bookings);
   }
 

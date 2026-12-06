@@ -1,6 +1,7 @@
 package com.acs.bookingsystem.booking.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
@@ -40,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
@@ -217,8 +219,7 @@ class BookingControllerTest {
             true);
     when(bookingService.getBookingsByRoomAndDates(any(), any(), any()))
         .thenReturn(List.of(bookingWithStatus));
-    when(viewFactory.createView(any(BookingWithStatus.class), any(Role.class)))
-        .thenReturn(studioSummary);
+    when(viewFactory.createViews(anyList(), any(Role.class))).thenReturn(List.of(studioSummary));
 
     mockMvc
         .perform(
@@ -298,8 +299,8 @@ class BookingControllerTest {
             new UsernamePasswordAuthenticationToken(admin, null, admin.getAuthorities()));
     when(bookingService.getBookingsByRoomAndDates(eq(Room.ASTAIRE), any(), any()))
         .thenReturn(List.of(bookingWithStatus));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(Role.ROLE_ADMIN)))
-        .thenReturn(bookingDetail);
+    when(viewFactory.createViews(anyList(), eq(Role.ROLE_ADMIN)))
+        .thenReturn(List.of(bookingDetail));
 
     mockMvc
         .perform(
@@ -317,8 +318,8 @@ class BookingControllerTest {
   void givenUser_whenGetBookingSchedule_thenReturnsSummaryWithoutBookerName() throws Exception {
     when(bookingService.getBookingsByRoomAndDates(eq(Room.ASTAIRE), any(), any()))
         .thenReturn(List.of(bookingWithStatus));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(Role.ROLE_USER)))
-        .thenReturn(bookingSummary);
+    when(viewFactory.createViews(anyList(), eq(Role.ROLE_USER)))
+        .thenReturn(List.of(bookingSummary));
 
     mockMvc
         .perform(
@@ -338,8 +339,8 @@ class BookingControllerTest {
     when(bookingService.getAllBookingsByUserId(
             any(Long.class), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingSummary);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingSummary)));
 
     mockMvc
         .perform(get("/api/v1/bookings"))
@@ -352,8 +353,8 @@ class BookingControllerTest {
     when(bookingService.getAllBookingsByUserId(
             any(Long.class), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingSummary);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingSummary)));
 
     mockMvc.perform(get("/api/v1/bookings")).andExpect(status().isOk());
 
@@ -367,8 +368,8 @@ class BookingControllerTest {
     when(bookingService.getAllBookingsByUserId(
             any(Long.class), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingSummary);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingSummary)));
 
     mockMvc.perform(get("/api/v1/bookings").param("status", "BOOKED")).andExpect(status().isOk());
 
@@ -395,8 +396,8 @@ class BookingControllerTest {
     when(bookingService.getAllBookingsByUserId(
             any(Long.class), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingSummary);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingSummary)));
 
     OffsetDateTime dateFrom = OffsetDateTime.of(2025, 6, 2, 0, 0, 0, 0, ZoneOffset.UTC);
     OffsetDateTime dateTo = OffsetDateTime.of(2025, 6, 9, 0, 0, 0, 0, ZoneOffset.UTC);
@@ -418,8 +419,8 @@ class BookingControllerTest {
     when(bookingService.getAllBookingsByUserId(
             any(Long.class), any(int.class), any(int.class), any(), any(), any(), any()))
         .thenReturn(new PageImpl<>(List.of(bookingWithStatus)));
-    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
-        .thenReturn(bookingSummary);
+    when(viewFactory.createViews(any(Page.class), eq(ViewType.DETAIL)))
+        .thenReturn(new PageImpl<>(List.of(bookingSummary)));
 
     mockMvc.perform(get("/api/v1/bookings").param("order", "ASC")).andExpect(status().isOk());
 
@@ -455,6 +456,18 @@ class BookingControllerTest {
         .perform(delete("/api/v1/bookings/{bookingUid}", BOOKING_UID))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.charged").value(true));
+  }
+
+  @Test
+  void givenAlreadyCancelled_whenCancelBooking_thenReturns400() throws Exception {
+    when(bookingService.cancelBookingByUserId(eq(BOOKING_UID), any(Long.class)))
+        .thenThrow(
+            new RequestException(
+                "This booking is already cancelled.", ErrorCode.INVALID_BOOKING_REQUEST));
+
+    mockMvc
+        .perform(delete("/api/v1/bookings/{bookingUid}", BOOKING_UID))
+        .andExpect(status().isBadRequest());
   }
 
   @Test

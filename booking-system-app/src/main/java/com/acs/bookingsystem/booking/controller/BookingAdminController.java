@@ -60,9 +60,10 @@ public class BookingAdminController {
       @RequestParam(required = false) OffsetDateTime dateTo,
       @RequestParam(required = false) Sort.Direction order) {
     Page<BookingView> bookings =
-        bookingService
-            .getAllBookingsByUserUid(userUid, page, size, status, dateFrom, dateTo, order)
-            .map(b -> viewFactory.createView(b, ViewType.DETAIL));
+        viewFactory.createViews(
+            bookingService.getAllBookingsByUserUid(
+                userUid, page, size, status, dateFrom, dateTo, order),
+            ViewType.DETAIL);
     return ResponseEntity.ok(bookings);
   }
 

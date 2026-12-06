@@ -343,7 +343,7 @@ class BookingServiceTest {
 
     bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID);
 
-    verify(bookingStatusService).save(booking, user, BookingStatusType.CANCELLED);
+    verify(bookingStatusService).save(booking, user, BookingStatusType.CANCELLED, clock.instant());
   }
 
   @Test
@@ -420,7 +420,21 @@ class BookingServiceTest {
     assertThatThrownBy(() -> bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID))
         .isInstanceOf(NotFoundException.class);
 
-    verify(bookingStatusService, never()).save(any(), any(), any());
+    verify(bookingStatusService, never()).save(any(), any(), any(), any());
+  }
+
+  @Test
+  void givenAlreadyCancelled_whenCancelBookingByUserId_thenThrowsAndSavesNothing() {
+    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+        .thenReturn(Optional.of(booking));
+    when(bookingStatusService.resolveStatus(booking)).thenReturn(BookingStatusType.CANCELLED);
+
+    assertThatThrownBy(() -> bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID))
+        .isInstanceOfSatisfying(
+            RequestException.class,
+            e -> assertThat(e.getError()).isEqualTo(ErrorCode.INVALID_BOOKING_REQUEST));
+
+    verify(bookingStatusService, never()).save(any(), any(), any(), any());
   }
 
   // --- cancelBooking (admin) ---
@@ -432,7 +446,7 @@ class BookingServiceTest {
 
     bookingService.cancelBooking(BOOKING_UID, admin);
 
-    verify(bookingStatusService).save(booking, admin, BookingStatusType.CANCELLED);
+    verify(bookingStatusService).save(booking, admin, BookingStatusType.CANCELLED, clock.instant());
   }
 
   @Test
@@ -442,7 +456,18 @@ class BookingServiceTest {
     assertThatThrownBy(() -> bookingService.cancelBooking(BOOKING_UID, user))
         .isInstanceOf(NotFoundException.class);
 
-    verify(bookingStatusService, never()).save(any(), any(), any());
+    verify(bookingStatusService, never()).save(any(), any(), any(), any());
+  }
+
+  @Test
+  void givenAlreadyCancelled_whenAdminCancelsBooking_thenThrowsAndSavesNothing() {
+    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(booking));
+    when(bookingStatusService.resolveStatus(booking)).thenReturn(BookingStatusType.CANCELLED);
+
+    assertThatThrownBy(() -> bookingService.cancelBooking(BOOKING_UID, admin))
+        .isInstanceOf(RequestException.class);
+
+    verify(bookingStatusService, never()).save(any(), any(), any(), any());
   }
 
   // --- cancelAllBookingsByUserId ---
