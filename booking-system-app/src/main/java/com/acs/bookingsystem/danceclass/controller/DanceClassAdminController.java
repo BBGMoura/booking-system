@@ -7,7 +7,6 @@ import com.acs.bookingsystem.danceclass.mapper.DanceClassMapper;
 import com.acs.bookingsystem.danceclass.request.DanceClassRequest;
 import com.acs.bookingsystem.danceclass.service.DanceClassService;
 import jakarta.validation.Valid;
-import java.util.Arrays;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -26,7 +25,7 @@ public class DanceClassAdminController {
 
   @GetMapping("/class-types")
   public ResponseEntity<List<ClassType>> getClassTypes() {
-    return ResponseEntity.ok(Arrays.asList(ClassType.values()));
+    return ResponseEntity.ok(danceClassService.getRoomHireClassTypes());
   }
 
   @GetMapping

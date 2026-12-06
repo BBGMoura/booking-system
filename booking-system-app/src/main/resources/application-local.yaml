@@ -16,10 +16,11 @@ allowed:
 password-reset:
   url: ${PASSWORD_RESET_URL:http://localhost:3000/reset-password}
 
-# Mailpit accepts any sender and password and speaks plain SMTP.
+# Mailpit accepts any sender and password and speaks plain SMTP. The sender still has to pass
+# Simple Java Mail's address check, which rejects a domain with no dot (such as bookings@localhost).
 email:
   sender:
-    address: ${EMAIL_ADDRESS:bookings@localhost}
+    address: ${EMAIL_ADDRESS:bookings@example.com}
     password: ${EMAIL_PASSWORD:mailpit}
   smtp:
     server: ${EMAIL_SMTP_SERVER:localhost}

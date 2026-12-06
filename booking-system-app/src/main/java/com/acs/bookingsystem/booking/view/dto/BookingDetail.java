@@ -20,35 +20,6 @@ public record BookingDetail(
     OffsetDateTime dateTo,
     BigDecimal totalPrice,
     boolean forStudio,
-    String recurringBookingName)
-    implements BookingView {
-
-  public BookingDetail(
-      UUID uid,
-      UUID userUid,
-      String firstName,
-      String lastName,
-      Room room,
-      BookingStatusType status,
-      boolean shareable,
-      ClassType classType,
-      OffsetDateTime dateFrom,
-      OffsetDateTime dateTo,
-      BigDecimal totalPrice,
-      boolean forStudio) {
-    this(
-        uid,
-        userUid,
-        firstName,
-        lastName,
-        room,
-        status,
-        shareable,
-        classType,
-        dateFrom,
-        dateTo,
-        totalPrice,
-        forStudio,
-        null);
-  }
-}
+    String recurringBookingName,
+    OffsetDateTime cancelFreeUntil)
+    implements BookingView {}

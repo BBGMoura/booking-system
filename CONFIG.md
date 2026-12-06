@@ -39,7 +39,7 @@ prod: the prod workspace).
 | `POSTGRES_USER` | Backend | `application-local.yaml` default; Render: backend service | `booking_user` (default) | required | required | No |
 | `POSTGRES_PASSWORD` | Backend | `application-local.yaml` default (the throwaway password in `local/docker-compose.yaml`); Render: backend service | `postgres` (default) | required | required | secret |
 | `JWT_SECRET` | Backend | Render: backend service. Locally: your shell or run config | required (any base64 256-bit key) | required | required | secret |
-| `EMAIL_ADDRESS` | Backend | `application-local.yaml` default; Render: backend service | `bookings@localhost` (default) | required | required | No |
+| `EMAIL_ADDRESS` | Backend | `application-local.yaml` default; Render: backend service | `bookings@example.com` (default) | required | required | No |
 | `EMAIL_PASSWORD` | Backend | `application-local.yaml` default; Render: backend service (Resend API key) | `mailpit` (default, ignored by Mailpit) | required | required | secret |
 | `EMAIL_SMTP_SERVER` | Backend | `application-local.yaml` default; Render: backend service | `localhost` (default) | required (`smtp.resend.com`) | required (`smtp.resend.com`) | No |
 | `EMAIL_SMTP_PORT` | Backend | `application-local.yaml` default; Render: backend service | `1025` (default) | required (`465`) | required (`465`) | No |

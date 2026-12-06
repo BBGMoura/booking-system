@@ -11,6 +11,9 @@ import com.acs.bookingsystem.booking.enums.BookingStatusType;
 import com.acs.bookingsystem.booking.repository.BookingStatusRepository;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -18,12 +21,16 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
 class BookingStatusServiceTest {
 
   @Mock private BookingStatusRepository bookingStatusRepository;
+
+  @Spy
+  private final Clock clock = Clock.fixed(Instant.parse("2025-06-01T09:30:00Z"), ZoneOffset.UTC);
 
   @InjectMocks private BookingStatusService bookingStatusService;
 
@@ -41,6 +48,18 @@ class BookingStatusServiceTest {
     assertThat(saved.getBooking()).isEqualTo(booking);
     assertThat(saved.getCreatedBy()).isEqualTo(user);
     assertThat(saved.getStatus()).isEqualTo(BookingStatusType.BOOKED);
+    assertThat(saved.getCreatedOn()).isEqualTo(Instant.parse("2025-06-01T09:30:00Z"));
+  }
+
+  @Test
+  void save_givenACreatedOnTime_usesItInsteadOfTheClock() {
+    Instant cancelledAt = Instant.parse("2025-06-01T08:00:00Z");
+
+    bookingStatusService.save(booking, user, BookingStatusType.CANCELLED, cancelledAt);
+
+    ArgumentCaptor<BookingStatus> captor = ArgumentCaptor.forClass(BookingStatus.class);
+    verify(bookingStatusRepository).save(captor.capture());
+    assertThat(captor.getValue().getCreatedOn()).isEqualTo(cancelledAt);
   }
 
   @Test
