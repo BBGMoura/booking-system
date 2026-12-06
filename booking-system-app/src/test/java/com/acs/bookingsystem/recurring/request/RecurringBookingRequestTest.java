@@ -10,6 +10,7 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Month;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -30,8 +31,8 @@ class RecurringBookingRequestTest {
         ClassType.PRACTICE,
         false,
         Frequency.WEEKLY,
-        LocalDate.of(2027, 3, 6),
-        LocalDate.of(2027, 4, 3),
+        LocalDate.of(2027, Month.MARCH, 6),
+        LocalDate.of(2027, Month.APRIL, 3),
         LocalTime.of(10, 0),
         LocalTime.of(11, 0),
         null);

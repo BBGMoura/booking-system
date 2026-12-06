@@ -8,6 +8,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 import lombok.*;
@@ -84,7 +85,7 @@ public class RecurringBooking {
       uid = UUID.randomUUID();
     }
     if (createdAt == null) {
-      createdAt = OffsetDateTime.now();
+      createdAt = OffsetDateTime.now(ZoneOffset.UTC);
     }
   }
 }

@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -44,6 +45,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Month;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -62,7 +64,7 @@ class RecurringBookingServiceTest {
 
   // Monday 1 March 2027, 08:00 in London. 6 March 2027 is a Saturday.
   private static final Instant NOW = Instant.parse("2027-03-01T08:00:00Z");
-  private static final LocalDate SAT_6_MAR = LocalDate.of(2027, 3, 6);
+  private static final LocalDate SAT_6_MAR = LocalDate.of(2027, Month.MARCH, 6);
 
   @Mock private RecurringBookingRepository recurringBookingRepository;
   @Mock private BookingService bookingService;
@@ -241,7 +243,9 @@ class RecurringBookingServiceTest {
     givenEverythingFree();
     when(recurringBookingRepository.countActiveByBookedForId(eq(1L), any())).thenReturn(3L);
 
-    assertThatThrownBy(() -> service.preview(weekly(3), user))
+    RecurringBookingRequest request = weekly(3);
+
+    assertThatThrownBy(() -> service.preview(request, user))
         .isInstanceOf(RequestException.class)
         .hasMessage("You already have 3 recurring bookings. Cancel one to make another.");
   }
@@ -277,7 +281,7 @@ class RecurringBookingServiceTest {
     assertThat(series.getValue().getCreatedBy()).isSameAs(user);
 
     ArgumentCaptor<BookingRequest> single = ArgumentCaptor.forClass(BookingRequest.class);
-    verify(bookingService, org.mockito.Mockito.times(2))
+    verify(bookingService, times(2))
         .saveBooking(single.capture(), eq(floorFee), eq(user), eq(user), eq(series.getValue()));
     // Saturday 6 March is before the clocks change, 27 March is the last Saturday before it, so
     // 10:00 stays 10:00.
@@ -295,14 +299,13 @@ class RecurringBookingServiceTest {
         request(
             ClassType.PRACTICE,
             Frequency.WEEKLY,
-            LocalDate.of(2027, 3, 13),
-            LocalDate.of(2027, 4, 3),
+            LocalDate.of(2027, Month.MARCH, 13),
+            LocalDate.of(2027, Month.APRIL, 3),
             null),
         user);
 
     ArgumentCaptor<BookingRequest> single = ArgumentCaptor.forClass(BookingRequest.class);
-    verify(bookingService, org.mockito.Mockito.times(4))
-        .saveBooking(single.capture(), any(), any(), any(), any());
+    verify(bookingService, times(4)).saveBooking(single.capture(), any(), any(), any(), any());
     assertThat(single.getAllValues())
         .extracting(r -> r.dateFrom().toLocalTime())
         .containsOnly(LocalTime.of(10, 0));
@@ -355,7 +358,9 @@ class RecurringBookingServiceTest {
                 new ValidationFailure(
                     "Booking timeslot is unavailable.", ErrorCode.BOOKING_CONFLICT)));
 
-    assertThatThrownBy(() -> service.create(weekly(2), user))
+    RecurringBookingRequest request = weekly(2);
+
+    assertThatThrownBy(() -> service.create(request, user))
         .isInstanceOf(RequestException.class)
         .hasMessage("None of the dates can be booked.");
   }
@@ -367,17 +372,15 @@ class RecurringBookingServiceTest {
     when(recurringBookingRepository.save(any(RecurringBooking.class)))
         .thenAnswer(i -> i.getArgument(0));
 
-    assertThatThrownBy(
-            () ->
-                service.create(
-                    request(
-                        ClassType.PRACTICE,
-                        Frequency.WEEKLY,
-                        SAT_6_MAR,
-                        SAT_6_MAR.plusWeeks(1),
-                        List.of(SAT_6_MAR, SAT_6_MAR.plusWeeks(1))),
-                    user))
-        .isInstanceOf(RequestException.class);
+    RecurringBookingRequest request =
+        request(
+            ClassType.PRACTICE,
+            Frequency.WEEKLY,
+            SAT_6_MAR,
+            SAT_6_MAR.plusWeeks(1),
+            List.of(SAT_6_MAR, SAT_6_MAR.plusWeeks(1)));
+
+    assertThatThrownBy(() -> service.create(request, user)).isInstanceOf(RequestException.class);
   }
 
   @Test
@@ -401,7 +404,9 @@ class RecurringBookingServiceTest {
     givenEverythingFree();
     when(recurringBookingRepository.countActiveByBookedForId(eq(1L), any())).thenReturn(3L);
 
-    assertThatThrownBy(() -> service.create(weekly(2), user))
+    RecurringBookingRequest request = weekly(2);
+
+    assertThatThrownBy(() -> service.create(request, user))
         .isInstanceOf(RequestException.class)
         .hasMessage("You already have 3 recurring bookings. Cancel one to make another.")
         .extracting(e -> ((RequestException) e).getError())
@@ -415,7 +420,9 @@ class RecurringBookingServiceTest {
     givenEverythingFree();
     when(recurringBookingRepository.countActiveByBookedForId(eq(99L), any())).thenReturn(3L);
 
-    assertThatThrownBy(() -> service.create(weekly(2), admin))
+    RecurringBookingRequest request = weekly(2);
+
+    assertThatThrownBy(() -> service.create(request, admin))
         .isInstanceOf(RequestException.class)
         .hasMessageContaining("You already have 3 recurring bookings");
   }
@@ -427,7 +434,9 @@ class RecurringBookingServiceTest {
     givenEverythingFree();
     when(recurringBookingRepository.countActiveByBookedForId(eq(1L), any())).thenReturn(1L);
 
-    assertThatThrownBy(() -> service.create(weekly(2), user))
+    RecurringBookingRequest request = weekly(2);
+
+    assertThatThrownBy(() -> service.create(request, user))
         .hasMessage("You already have 1 recurring bookings. Cancel one to make another.");
   }
 
@@ -448,7 +457,7 @@ class RecurringBookingServiceTest {
     assertThat(series.getValue().getCreatedBy()).isSameAs(admin);
     verify(recurringBookingRepository, never()).countActiveByBookedForId(anyLong(), any());
     verify(advisoryLockRepository, never()).acquireUserLock(anyLong());
-    verify(bookingService, org.mockito.Mockito.times(3))
+    verify(bookingService, times(3))
         .saveBooking(any(), eq(null), eq(null), eq(admin), eq(series.getValue()));
   }
 
@@ -459,16 +468,9 @@ class RecurringBookingServiceTest {
             new AuthorizationException(
                 "Only admins can book the studio as Closed.", ErrorCode.INVALID_BOOKING_REQUEST));
 
-    assertThatThrownBy(
-            () ->
-                service.create(
-                    request(
-                        ClassType.UNAVAILABLE,
-                        Frequency.WEEKLY,
-                        SAT_6_MAR,
-                        SAT_6_MAR.plusWeeks(1),
-                        null),
-                    user))
+    RecurringBookingRequest request =
+        request(ClassType.UNAVAILABLE, Frequency.WEEKLY, SAT_6_MAR, SAT_6_MAR.plusWeeks(1), null);
+    assertThatThrownBy(() -> service.create(request, user))
         .isInstanceOf(AuthorizationException.class);
     verifyNoInteractions(advisoryLockRepository);
   }
@@ -493,8 +495,8 @@ class RecurringBookingServiceTest {
         request(
             ClassType.PRACTICE,
             Frequency.WEEKLY,
-            LocalDate.of(2027, 2, 27),
-            LocalDate.of(2027, 3, 13),
+            LocalDate.of(2027, Month.FEBRUARY, 27),
+            LocalDate.of(2027, Month.MARCH, 13),
             null),
         "The start date can't be in the past.");
   }
@@ -532,16 +534,9 @@ class RecurringBookingServiceTest {
   void rejectsASixthDateForAnAdminAndForARecurringClosedToo() {
     when(bookingService.resolveFloorFee(any(), eq(false), any(), any())).thenReturn(null);
 
-    assertThatThrownBy(
-            () ->
-                service.create(
-                    request(
-                        ClassType.UNAVAILABLE,
-                        Frequency.WEEKLY,
-                        SAT_6_MAR,
-                        SAT_6_MAR.plusWeeks(5),
-                        null),
-                    admin))
+    RecurringBookingRequest request =
+        request(ClassType.UNAVAILABLE, Frequency.WEEKLY, SAT_6_MAR, SAT_6_MAR.plusWeeks(5), null);
+    assertThatThrownBy(() -> service.create(request, admin))
         .isInstanceOf(RequestException.class)
         .hasMessageContaining("up to 5 dates");
   }
@@ -557,7 +552,11 @@ class RecurringBookingServiceTest {
     RecurringBookingResponse response =
         service.create(
             request(
-                ClassType.PRACTICE, Frequency.DAILY, SAT_6_MAR, LocalDate.of(2027, 3, 11), null),
+                ClassType.PRACTICE,
+                Frequency.DAILY,
+                SAT_6_MAR,
+                LocalDate.of(2027, Month.MARCH, 11),
+                null),
             user);
 
     assertThat(response.booked()).hasSize(5);
@@ -568,7 +567,7 @@ class RecurringBookingServiceTest {
     ScheduleProperties onlySundays = new ScheduleProperties();
     onlySundays.setSunday(hours("11:00", "17:00"));
     service = serviceWith(onlySundays);
-    LocalDate monday = LocalDate.of(2027, 3, 8);
+    LocalDate monday = LocalDate.of(2027, Month.MARCH, 8);
 
     assertRejectedBeforeAnyDate(
         request(ClassType.PRACTICE, Frequency.DAILY, monday, monday.plusDays(4), null),
@@ -597,7 +596,7 @@ class RecurringBookingServiceTest {
             Frequency.DAILY,
             SAT_6_MAR,
             SAT_6_MAR.plusDays(3),
-            List.of(LocalDate.of(2027, 3, 7))),
+            List.of(LocalDate.of(2027, Month.MARCH, 7))),
         "Sun 7 Mar is not one of the dates in this recurring booking.");
   }
 
@@ -610,7 +609,9 @@ class RecurringBookingServiceTest {
                 new ValidationFailure(
                     "Booking time is not within opening hours.", ErrorCode.BOOKING_TIME_INVALID)));
 
-    assertThatThrownBy(() -> service.create(weekly(2), user))
+    RecurringBookingRequest request = weekly(2);
+
+    assertThatThrownBy(() -> service.create(request, user))
         .isInstanceOf(RequestException.class)
         .hasMessage("Booking time is not within opening hours.");
     verify(bookingValidator, never()).validate(any());
@@ -631,7 +632,7 @@ class RecurringBookingServiceTest {
 
   @Test
   void rejectsAFirstDateThatHasAlreadyStarted() {
-    LocalDate today = LocalDate.of(2027, 3, 1);
+    LocalDate today = LocalDate.of(2027, Month.MARCH, 1);
     // It is 08:00 on the 1st, and this starts at 07:00.
     RecurringBookingRequest request =
         new RecurringBookingRequest(

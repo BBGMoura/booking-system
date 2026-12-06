@@ -33,6 +33,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Month;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -63,7 +64,7 @@ class RecurringBookingControllerTest {
   private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
   private final User user = UserTestData.user;
 
-  private final LocalDate saturday = LocalDate.of(2027, 3, 6);
+  private final LocalDate saturday = LocalDate.of(2027, Month.MARCH, 6);
 
   @BeforeEach
   void signIn() {

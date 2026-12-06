@@ -7,6 +7,7 @@ import com.acs.bookingsystem.recurring.enums.Frequency;
 import com.acs.bookingsystem.recurring.service.RecurringDates.SeriesDate;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.Month;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 class RecurringDatesTest {
 
   // 2027-03-06 is a Saturday.
-  private static final LocalDate SAT_6_MAR = LocalDate.of(2027, 3, 6);
+  private static final LocalDate SAT_6_MAR = LocalDate.of(2027, Month.MARCH, 6);
 
   private ScheduleProperties schedule(boolean sundayOpen) {
     ScheduleProperties props = new ScheduleProperties();
@@ -61,7 +62,11 @@ class RecurringDatesTest {
   void weekly_neverMarksADateClosed() {
     var dates =
         new RecurringDates(schedule(false))
-            .dates(Frequency.WEEKLY, LocalDate.of(2027, 3, 7), LocalDate.of(2027, 3, 21), 10);
+            .dates(
+                Frequency.WEEKLY,
+                LocalDate.of(2027, Month.MARCH, 7),
+                LocalDate.of(2027, Month.MARCH, 21),
+                10);
 
     assertThat(dates).hasSize(3).noneMatch(SeriesDate::closed);
   }
@@ -83,7 +88,7 @@ class RecurringDatesTest {
 
     assertThat(dates).hasSize(6);
     assertThat(dates.stream().filter(SeriesDate::closed).map(SeriesDate::date))
-        .containsExactly(LocalDate.of(2027, 3, 7));
+        .containsExactly(LocalDate.of(2027, Month.MARCH, 7));
   }
 
   @Test
@@ -116,14 +121,15 @@ class RecurringDatesTest {
 
   @Test
   void startsOnA29thOfFebruary() {
-    LocalDate leapDay = LocalDate.of(2028, 2, 29);
+    LocalDate leapDay = LocalDate.of(2028, Month.FEBRUARY, 29);
 
     var dates =
         new RecurringDates(schedule(true))
             .dates(Frequency.WEEKLY, leapDay, leapDay.plusWeeks(2), 5);
 
     assertThat(dates(dates))
-        .containsExactly(leapDay, LocalDate.of(2028, 3, 7), LocalDate.of(2028, 3, 14));
+        .containsExactly(
+            leapDay, LocalDate.of(2028, Month.MARCH, 7), LocalDate.of(2028, Month.MARCH, 14));
   }
 
   @Test
@@ -132,8 +138,8 @@ class RecurringDatesTest {
     LocalTime ten = LocalTime.of(10, 0);
 
     // Clocks go forward on Sunday 28 March 2027.
-    OffsetDateTime before = recurringDates.at(LocalDate.of(2027, 3, 27), ten);
-    OffsetDateTime after = recurringDates.at(LocalDate.of(2027, 4, 3), ten);
+    OffsetDateTime before = recurringDates.at(LocalDate.of(2027, Month.MARCH, 27), ten);
+    OffsetDateTime after = recurringDates.at(LocalDate.of(2027, Month.APRIL, 3), ten);
 
     assertThat(before.getOffset()).isEqualTo(ZoneOffset.UTC);
     assertThat(after.getOffset()).isEqualTo(ZoneOffset.ofHours(1));

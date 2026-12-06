@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -64,7 +65,8 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
 
   // Each test uses its own year, after the years RecurringBookingIT uses, so rooms never overlap.
   private static LocalDate firstSaturdayOf(int year) {
-    return LocalDate.of(year, 1, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
+    return LocalDate.of(year, Month.JANUARY, 1)
+        .with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
   }
 
   private User saveUser(Role role) {
@@ -180,7 +182,7 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
   void dailySeriesIsPricedPerDate() throws Exception {
     ensureActivePrivateRate();
     LocalDate monday =
-        LocalDate.of(2046, 2, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+        LocalDate.of(2046, Month.FEBRUARY, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
     String request =
         body(
             "Daily",
@@ -301,7 +303,7 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
   void timeStaysTheSameAcrossTheClockChange() throws Exception {
     ensureActivePrivateRate();
     LocalDate clocksGoForward =
-        LocalDate.of(2049, 3, 31).with(TemporalAdjusters.lastInMonth(DayOfWeek.SUNDAY));
+        LocalDate.of(2049, Month.MARCH, 31).with(TemporalAdjusters.lastInMonth(DayOfWeek.SUNDAY));
     LocalDate saturdayBefore = clocksGoForward.minusDays(1);
 
     ResponseEntity<String> response =

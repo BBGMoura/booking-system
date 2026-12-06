@@ -1,6 +1,7 @@
 package com.acs.bookingsystem.migration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Connection;
@@ -130,8 +131,11 @@ class RecurringBookingMigrationIT {
   }
 
   @Test
-  void aClosedRecurringBookingForTheStudioIsAccepted() throws SQLException {
-    execute(insert("booking_type", "'UNAVAILABLE'").replace("1, 1)", "NULL, 2)"));
+  void aClosedRecurringBookingForTheStudioIsAccepted() {
+    String closedForTheStudio =
+        insert("booking_type", "'UNAVAILABLE'").replace("1, 1)", "NULL, 2)");
+
+    assertThatCode(() -> execute(closedForTheStudio)).doesNotThrowAnyException();
   }
 
   @Test

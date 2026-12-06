@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.TemporalAdjusters;
@@ -52,7 +53,8 @@ class RecurringBookingIT extends BaseIntegrationTest {
 
   // Each test books its own Saturdays in a year the other tests don't use, so rooms never overlap.
   private static LocalDate firstSaturdayOf(int year) {
-    return LocalDate.of(year, 1, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
+    return LocalDate.of(year, Month.JANUARY, 1)
+        .with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
   }
 
   private User saveUser(Role role) {
