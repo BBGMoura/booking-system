@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.Month;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 
@@ -66,12 +67,12 @@ class LateCancellationRuleTest {
   @Test
   void isLate_acrossAClockChange_countsRealHours() {
     ZoneId london = ZoneId.of("Europe/London");
-    Instant start = LocalDateTime.of(2025, 3, 30, 12, 0).atZone(london).toInstant();
-    Instant cancelledAt = LocalDateTime.of(2025, 3, 29, 12, 0).atZone(london).toInstant();
+    Instant start = LocalDateTime.of(2025, Month.MARCH, 30, 12, 0).atZone(london).toInstant();
+    Instant cancelledAt = LocalDateTime.of(2025, Month.MARCH, 29, 12, 0).atZone(london).toInstant();
 
     assertThat(Duration.between(cancelledAt, start)).isEqualTo(Duration.ofHours(23));
     assertThat(LateCancellationRule.isLate(start, cancelledAt, 24)).isTrue();
     assertThat(LateCancellationRule.cancelFreeUntil(start, 24))
-        .isEqualTo(LocalDateTime.of(2025, 3, 29, 11, 0).atZone(london).toInstant());
+        .isEqualTo(LocalDateTime.of(2025, Month.MARCH, 29, 11, 0).atZone(london).toInstant());
   }
 }
