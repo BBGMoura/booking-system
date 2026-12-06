@@ -24,7 +24,13 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +41,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -237,6 +244,46 @@ class LateCancellationIT extends BaseIntegrationTest {
 
     assertThat(again.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     assertThat(cancelledRows(booking)).isEqualTo(1);
+  }
+
+  @Test
+  void givenTwoCancelsAtTheSameTime_whenBothRun_thenOneSucceedsAndOnlyOneCancellationIsStored()
+      throws Exception {
+    User ginger = saveUser(Role.ROLE_USER);
+    User admin = saveUser(Role.ROLE_ADMIN);
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      // Repeated because a race that slips through only shows up some of the time.
+      for (int attempt = 0; attempt < 5; attempt++) {
+        Booking booking = saveBooking(ginger, ginger, inFromNow(Duration.ofDays(3)));
+        CountDownLatch start = new CountDownLatch(1);
+        Future<ResponseEntity<String>> byUser =
+            pool.submit(
+                () -> {
+                  start.await();
+                  return exchange(
+                      "/api/v1/bookings/" + booking.getUid(), HttpMethod.DELETE, ginger);
+                });
+        Future<ResponseEntity<String>> byAdmin =
+            pool.submit(
+                () -> {
+                  start.await();
+                  return exchange(
+                      "/api/v1/admin/bookings/" + booking.getUid(), HttpMethod.DELETE, admin);
+                });
+        start.countDown();
+
+        List<HttpStatusCode> statuses =
+            List.of(
+                byUser.get(10, TimeUnit.SECONDS).getStatusCode(),
+                byAdmin.get(10, TimeUnit.SECONDS).getStatusCode());
+
+        assertThat(statuses).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.BAD_REQUEST);
+        assertThat(cancelledRows(booking)).isEqualTo(1);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
   }
 
   // --- cancelFreeUntil ---

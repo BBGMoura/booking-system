@@ -336,7 +336,7 @@ class BookingServiceTest {
   @Test
   void
       givenValidUidAndUser_whenCancelBookingByUserId_thenInsertsCancelledStatusWithUserAsCreatedBy() {
-    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
         .thenReturn(Optional.of(booking));
 
     when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
@@ -350,7 +350,7 @@ class BookingServiceTest {
   void givenCancelledInsideTheWindow_whenCancelBookingByUserId_thenIsCharged() {
     // The clock is 2025-06-01T10:00Z, 23 h before the start
     Booking soon = bookingStartingAt("2025-06-02T09:00:00Z");
-    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
         .thenReturn(Optional.of(soon));
     when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
 
@@ -360,7 +360,7 @@ class BookingServiceTest {
   @Test
   void givenCancelledExactlyAtTheWindowEdge_whenCancelBookingByUserId_thenIsNotCharged() {
     Booking edge = bookingStartingAt("2025-06-02T10:00:00Z");
-    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
         .thenReturn(Optional.of(edge));
     when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
 
@@ -370,7 +370,7 @@ class BookingServiceTest {
   @Test
   void givenAWindowOfZero_whenCancelBookingByUserId_thenIsNeverCharged() {
     Booking soon = bookingStartingAt("2025-06-01T10:30:00Z");
-    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
         .thenReturn(Optional.of(soon));
     when(settingsService.getSettings()).thenReturn(settingsWithWindow(0));
 
@@ -384,7 +384,7 @@ class BookingServiceTest {
             .uid(BOOKING_UID)
             .bookedFrom(OffsetDateTime.parse("2025-06-01T10:30:00Z"))
             .build();
-    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(studio));
+    when(bookingRepository.findByUidForUpdate(BOOKING_UID)).thenReturn(Optional.of(studio));
 
     assertThat(bookingService.cancelBooking(BOOKING_UID, admin)).isFalse();
   }
@@ -392,7 +392,7 @@ class BookingServiceTest {
   @Test
   void givenCancelledInsideTheWindow_whenAdminCancelsBooking_thenIsCharged() {
     Booking soon = bookingStartingAt("2025-06-01T12:00:00Z");
-    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(soon));
+    when(bookingRepository.findByUidForUpdate(BOOKING_UID)).thenReturn(Optional.of(soon));
     when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
 
     assertThat(bookingService.cancelBooking(BOOKING_UID, admin)).isTrue();
@@ -414,7 +414,7 @@ class BookingServiceTest {
 
   @Test
   void givenBookingNotOwnedByUser_whenCancelBookingByUserId_thenThrowsNotFoundException() {
-    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
         .thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID))
@@ -425,7 +425,7 @@ class BookingServiceTest {
 
   @Test
   void givenAlreadyCancelled_whenCancelBookingByUserId_thenThrowsAndSavesNothing() {
-    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
         .thenReturn(Optional.of(booking));
     when(bookingStatusService.resolveStatus(booking)).thenReturn(BookingStatusType.CANCELLED);
 
@@ -441,7 +441,7 @@ class BookingServiceTest {
 
   @Test
   void givenValidUid_whenAdminCancelsBooking_thenInsertsCancelledStatusWithAdminAsCreatedBy() {
-    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(booking));
+    when(bookingRepository.findByUidForUpdate(BOOKING_UID)).thenReturn(Optional.of(booking));
     when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
 
     bookingService.cancelBooking(BOOKING_UID, admin);
@@ -451,7 +451,7 @@ class BookingServiceTest {
 
   @Test
   void givenUnknownUid_whenAdminCancelsBooking_thenThrowsNotFoundException() {
-    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.empty());
+    when(bookingRepository.findByUidForUpdate(BOOKING_UID)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> bookingService.cancelBooking(BOOKING_UID, user))
         .isInstanceOf(NotFoundException.class);
@@ -461,7 +461,7 @@ class BookingServiceTest {
 
   @Test
   void givenAlreadyCancelled_whenAdminCancelsBooking_thenThrowsAndSavesNothing() {
-    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(booking));
+    when(bookingRepository.findByUidForUpdate(BOOKING_UID)).thenReturn(Optional.of(booking));
     when(bookingStatusService.resolveStatus(booking)).thenReturn(BookingStatusType.CANCELLED);
 
     assertThatThrownBy(() -> bookingService.cancelBooking(BOOKING_UID, admin))

@@ -217,7 +217,10 @@ public class BookingService {
   /** Returns whether the cancellation is charged, i.e. late under the current window. */
   @Transactional
   public boolean cancelBookingByUserId(UUID bookingUid, Long userId) {
-    Booking booking = fetchBookingByUidAndUser(bookingUid, userId);
+    Booking booking =
+        bookingRepository
+            .findByUidAndBookedForIdForUpdate(bookingUid, userId)
+            .orElseThrow(() -> bookingNotFound(bookingUid));
     return cancel(booking, booking.getBookedFor());
   }
 
@@ -225,13 +228,17 @@ public class BookingService {
   @Transactional
   @PreAuthorize("hasRole('ROLE_ADMIN')")
   public boolean cancelBooking(UUID bookingUid, User admin) {
-    Booking booking = fetchBookingByUid(bookingUid);
+    Booking booking =
+        bookingRepository
+            .findByUidForUpdate(bookingUid)
+            .orElseThrow(() -> bookingNotFound(bookingUid));
     return cancel(booking, admin);
   }
 
   private boolean cancel(Booking booking, User cancelledBy) {
     // A second CANCELLED row would give invoicing a later cancellation time to read, which could
-    // turn a free cancellation into a late one.
+    // turn a free cancellation into a late one. The caller has locked the booking's row, so a
+    // concurrent cancel waits here and then sees CANCELLED.
     if (bookingStatusService.resolveStatus(booking) == BookingStatusType.CANCELLED) {
       throw new RequestException(
           "This booking is already cancelled.", ErrorCode.INVALID_BOOKING_REQUEST);
@@ -267,20 +274,16 @@ public class BookingService {
   }
 
   private Booking fetchBookingByUid(UUID uid) {
-    return bookingRepository
-        .findByUid(uid)
-        .orElseThrow(
-            () ->
-                new NotFoundException(
-                    "Could not find booking " + uid, ErrorCode.INVALID_BOOKING_ID));
+    return bookingRepository.findByUid(uid).orElseThrow(() -> bookingNotFound(uid));
+  }
+
+  private static NotFoundException bookingNotFound(UUID uid) {
+    return new NotFoundException("Could not find booking " + uid, ErrorCode.INVALID_BOOKING_ID);
   }
 
   private Booking fetchBookingByUidAndUser(UUID uid, Long userId) {
     return bookingRepository
         .findByUidAndBookedForId(uid, userId)
-        .orElseThrow(
-            () ->
-                new NotFoundException(
-                    "Could not find booking " + uid, ErrorCode.INVALID_BOOKING_ID));
+        .orElseThrow(() -> bookingNotFound(uid));
   }
 }
