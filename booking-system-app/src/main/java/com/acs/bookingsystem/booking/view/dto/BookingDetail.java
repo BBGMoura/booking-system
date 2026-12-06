@@ -20,5 +20,6 @@ public record BookingDetail(
     OffsetDateTime dateTo,
     BigDecimal totalPrice,
     boolean forStudio,
+    String recurringBookingName,
     OffsetDateTime cancelFreeUntil)
     implements BookingView {}

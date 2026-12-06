@@ -199,4 +199,16 @@ class BookingTimeValidatorTest {
   private BookingRequest request(OffsetDateTime from, OffsetDateTime to) {
     return new BookingRequest(Room.ASTAIRE, ClassType.PRIVATE, false, from, to);
   }
+
+  @Test
+  void givenADayWithNoOpeningHours_shouldFail() {
+    ScheduleProperties props = new ScheduleProperties();
+    props.setWeekday(null);
+    BookingTimeValidator closedWeekdays = new BookingTimeValidator(props);
+
+    Optional<ValidationFailure> result = closedWeekdays.validate(request(VALID_START, VALID_END));
+
+    assertThat(result).isPresent();
+    assertThat(result.get().message()).isEqualTo("Booking time is not within opening hours.");
+  }
 }

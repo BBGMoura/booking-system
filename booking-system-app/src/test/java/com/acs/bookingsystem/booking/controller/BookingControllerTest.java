@@ -84,6 +84,7 @@ class BookingControllerTest {
           OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
           BigDecimal.TEN,
           false,
+          null,
           OffsetDateTime.of(2025, 6, 1, 10, 0, 0, 0, ZoneOffset.UTC));
 
   private final BookingSummary bookingSummary =
@@ -190,6 +191,7 @@ class BookingControllerTest {
             OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
             BigDecimal.ZERO,
             true,
+            null,
             null);
     when(bookingService.getBookingByUidAndUser(BOOKING_UID, user.getId()))
         .thenReturn(bookingWithStatus);

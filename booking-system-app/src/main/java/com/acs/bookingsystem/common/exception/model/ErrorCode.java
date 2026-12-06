@@ -22,6 +22,7 @@ public enum ErrorCode {
   INVALID_UPDATE_REQUEST("Update request is invalid."),
   INVALID_FORMAT("Request format is invalid."),
   VALIDATION_ERROR("Validation failed."),
+  INVALID_RECURRING_BOOKING_REQUEST("Recurring booking request is invalid."),
   BOOKING_TIME_INVALID("Booking time is invalid."),
   BOOKING_CONFLICT("Booking timeslot is unavailable."),
   BOOKING_SHAREABLE_LIMIT("Booking shareable limit reached."),

@@ -81,23 +81,11 @@ public class BookingTimeValidator implements BookingValidatorRule {
 
   private boolean isNotWithinOpeningHours(OffsetDateTime dateFrom, OffsetDateTime dateTo) {
     final DayOfWeek dayOfWeek = dateFrom.getDayOfWeek();
-    LocalTime openingTime;
-    LocalTime closingTime;
-
-    switch (dayOfWeek) {
-      case DayOfWeek.SATURDAY -> {
-        openingTime = scheduleProperties.getSaturday().getOpening();
-        closingTime = scheduleProperties.getSaturday().getClosing();
-      }
-      case DayOfWeek.SUNDAY -> {
-        openingTime = scheduleProperties.getSunday().getOpening();
-        closingTime = scheduleProperties.getSunday().getClosing();
-      }
-      default -> {
-        openingTime = scheduleProperties.getWeekday().getOpening();
-        closingTime = scheduleProperties.getWeekday().getClosing();
-      }
+    if (scheduleProperties.isClosedOn(dayOfWeek)) {
+      return true;
     }
+    LocalTime openingTime = scheduleProperties.hoursOn(dayOfWeek).getOpening();
+    LocalTime closingTime = scheduleProperties.hoursOn(dayOfWeek).getClosing();
 
     LocalTime start = dateFrom.toLocalTime();
     LocalTime end = dateTo.toLocalTime();

@@ -84,6 +84,7 @@ class BookingAdminControllerTest {
           OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
           BigDecimal.TEN,
           false,
+          null,
           OffsetDateTime.of(2025, 6, 1, 10, 0, 0, 0, ZoneOffset.UTC));
 
   @BeforeEach
