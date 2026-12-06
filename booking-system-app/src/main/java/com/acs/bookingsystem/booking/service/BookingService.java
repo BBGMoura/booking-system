@@ -17,6 +17,7 @@ import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
 import com.acs.bookingsystem.danceclass.service.DanceClassService;
 import com.acs.bookingsystem.payment.PriceCalculator;
+import com.acs.bookingsystem.recurring.entity.RecurringBooking;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
@@ -158,6 +159,23 @@ public class BookingService {
 
     validateOrThrow(bookingRequest);
 
+    Booking booking = saveBooking(bookingRequest, floorFee, bookedFor, createdBy, null);
+    log.info("Created booking {}", booking.getUid());
+    return new BookingWithStatus(booking, BookingStatusType.BOOKED);
+  }
+
+  /**
+   * Builds, prices and saves one booking with its BOOKED status. The caller has already taken the
+   * room lock and validated the request.
+   *
+   * @param recurringBooking the series this booking belongs to, or null for a single booking.
+   */
+  public Booking saveBooking(
+      BookingRequest bookingRequest,
+      DanceClass floorFee,
+      User bookedFor,
+      User createdBy,
+      RecurringBooking recurringBooking) {
     boolean studioUse = bookingRequest.classType().isStudioUse();
     BigDecimal totalCost =
         studioUse
@@ -174,14 +192,14 @@ public class BookingService {
                 .room(bookingRequest.room())
                 .danceClass(floorFee)
                 .shareable(bookingRequest.isShareable())
+                .recurringBooking(recurringBooking)
                 .bookedFrom(bookingRequest.dateFrom())
                 .bookedTo(bookingRequest.dateTo())
                 .totalPrice(totalCost)
                 .build());
 
     bookingStatusService.save(booking, createdBy, BookingStatusType.BOOKED);
-    log.info("Created booking {}", booking.getUid());
-    return new BookingWithStatus(booking, BookingStatusType.BOOKED);
+    return booking;
   }
 
   private DanceClass resolveFloorFee(BookingRequest request, User user) {
@@ -190,7 +208,12 @@ public class BookingService {
 
   /** Returns the floor fee that prices a room hire booking, or null for studio use. */
   private DanceClass resolveFloorFee(BookingRequest request, User bookedFor, User createdBy) {
-    ClassType type = request.classType();
+    return resolveFloorFee(request.classType(), request.isShareable(), bookedFor, createdBy);
+  }
+
+  /** Returns the floor fee that prices room hire of this type, or null for studio use. */
+  public DanceClass resolveFloorFee(
+      ClassType type, boolean shareable, User bookedFor, User createdBy) {
     if (type == ClassType.GROUP) {
       throw new RequestException(
           "Group classes are booked through timetables.", ErrorCode.INVALID_BOOKING_REQUEST);
@@ -200,7 +223,7 @@ public class BookingService {
         throw new AuthorizationException(
             "Only admins can book the studio as Closed.", ErrorCode.INVALID_BOOKING_REQUEST);
       }
-      if (request.isShareable()) {
+      if (shareable) {
         throw new RequestException("Closed can't be shared.", ErrorCode.INVALID_BOOKING_REQUEST);
       }
       return null;

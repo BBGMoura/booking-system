@@ -24,7 +24,8 @@ public class BookingMapper {
         booking.getBookedFrom(),
         booking.getBookedTo(),
         booking.getTotalPrice(),
-        booking.isForStudio());
+        booking.isForStudio(),
+        recurringBookingName(booking));
   }
 
   public BookingSummary mapSummary(Booking booking, BookingStatusType status) {
@@ -36,6 +37,11 @@ public class BookingMapper {
         booking.isShareable(),
         booking.getBookedFrom(),
         booking.getBookedTo(),
-        booking.isForStudio());
+        booking.isForStudio(),
+        recurringBookingName(booking));
+  }
+
+  private static String recurringBookingName(Booking booking) {
+    return booking.getRecurringBooking() == null ? null : booking.getRecurringBooking().getName();
   }
 }

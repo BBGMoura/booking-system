@@ -20,6 +20,7 @@ public interface BookingRepository
   @Query(
       "SELECT b FROM Booking b "
           + "LEFT JOIN FETCH b.bookedFor "
+          + "LEFT JOIN FETCH b.recurringBooking "
           + "WHERE b.room = :room "
           + "AND (:shareable IS NULL OR b.shareable = :shareable) "
           + "AND (SELECT bs.status FROM BookingStatus bs WHERE bs.booking = b ORDER BY bs.createdOn DESC LIMIT 1) = 'BOOKED' "

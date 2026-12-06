@@ -9,6 +9,7 @@ import com.acs.bookingsystem.booking.view.dto.BookingDetail;
 import com.acs.bookingsystem.booking.view.dto.BookingSummary;
 import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
+import com.acs.bookingsystem.recurring.entity.RecurringBooking;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
@@ -97,6 +98,32 @@ class BookingMapperTest {
 
     assertThat(summary.classType()).isEqualTo(ClassType.UNAVAILABLE);
     assertThat(summary.forStudio()).isTrue();
+  }
+
+  @Test
+  void mappings_withoutARecurringBooking_haveNoRecurringBookingName() {
+    assertThat(mapper.mapDetail(booking, BookingStatusType.BOOKED).recurringBookingName()).isNull();
+    assertThat(mapper.mapSummary(booking, BookingStatusType.BOOKED).recurringBookingName())
+        .isNull();
+  }
+
+  @Test
+  void mappings_withARecurringBooking_carryItsName() {
+    Booking inSeries =
+        Booking.builder()
+            .uid(BOOKING_UID)
+            .bookingType(ClassType.PRACTICE)
+            .room(Room.ASTAIRE)
+            .bookedFrom(FROM)
+            .bookedTo(TO)
+            .totalPrice(BigDecimal.TEN)
+            .recurringBooking(RecurringBooking.builder().name("Saturday practice").build())
+            .build();
+
+    assertThat(mapper.mapDetail(inSeries, BookingStatusType.BOOKED).recurringBookingName())
+        .isEqualTo("Saturday practice");
+    assertThat(mapper.mapSummary(inSeries, BookingStatusType.BOOKED).recurringBookingName())
+        .isEqualTo("Saturday practice");
   }
 
   private Booking studioBooking() {
