@@ -1,0 +1,56 @@
+# Render Blueprint for the production backend. Connect it in the "Booking Portal Prod API"
+# workspace with Blueprint Path = render.prod-api.yaml. The dev backend is in render.yaml, which is
+# connected in the dev workspace; a resource must be managed by only one Blueprint.
+# The database stays on Neon, so none is declared here. Every variable is explained in CONFIG.md.
+services:
+  - type: web
+    name: booking-system-backend-prod
+    runtime: image
+    image:
+      # The "Promote to production" workflow moves this tag and then calls the deploy hook.
+      url: docker.io/brunamoura/booking-system-image:prod
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: "off"
+    healthCheckPath: /actuator/health
+    domains:
+      - api.acsdance.uk
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: ALLOWED_ORIGINS
+        value: https://booking.acsdance.uk
+      - key: PASSWORD_RESET_URL
+        value: https://booking.acsdance.uk/reset-password
+      - key: JWT_SECRET
+        sync: false
+      - key: POSTGRES_HOST
+        sync: false
+      - key: POSTGRES_PORT
+        sync: false
+      - key: POSTGRES_DB
+        sync: false
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: EMAIL_ADDRESS
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
+      - key: EMAIL_SMTP_SERVER
+        value: smtp.resend.com
+      - key: EMAIL_SMTP_PORT
+        value: "465"
+      - key: EMAIL_SMTP_TRANSPORT_STRATEGY
+        value: SMTPS
+      - key: EMAIL_SMTP_USERNAME
+        value: resend
+      - key: EMAIL_REPLY_TO
+        sync: false
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
+      - key: JAVA_TOOL_OPTIONS
+        sync: false

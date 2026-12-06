@@ -4,8 +4,11 @@ on:
   push:
     branches: [ "master" ]
 
+env:
+  IMAGE: brunamoura/booking-system-image
+
 jobs:
-  build_push_docker:
+  build_push_deploy_dev:
 
     runs-on: ubuntu-latest
 
@@ -20,13 +23,23 @@ jobs:
       - name: Build with Maven
         run: mvn clean install
 
+      # Every image is tagged with its commit SHA (what gets promoted and rolled back) and `dev`
+      # (what the dev service runs). `latest` is no longer pushed.
       - name: Build & Push Docker image
-        if: github.event_name == 'push'
         uses: mr-smithers-excellent/docker-build-push@v6
         with:
-          image: brunamoura/booking-system-image
-          tags: latest
+          image: ${{ env.IMAGE }}
+          tags: ${{ github.sha }},dev
+          addLatest: false
           registry: docker.io
           dockerfile: Dockerfile
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
+
+      # imgURL pins the deploy to this exact commit rather than whatever `dev` points to by then.
+      - name: Deploy to dev
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND_DEV }}
+        run: |
+          curl --fail --silent --show-error --request POST \
+            "${RENDER_DEPLOY_HOOK}&imgURL=docker.io%2F${IMAGE//\//%2F}%3A${GITHUB_SHA}"
