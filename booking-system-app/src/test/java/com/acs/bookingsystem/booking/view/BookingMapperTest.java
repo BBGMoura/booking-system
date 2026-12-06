@@ -9,6 +9,8 @@ import com.acs.bookingsystem.booking.view.dto.BookingDetail;
 import com.acs.bookingsystem.booking.view.dto.BookingSummary;
 import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
+import com.acs.bookingsystem.settings.entity.StudioSettings;
+import com.acs.bookingsystem.settings.service.StudioSettingsService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
@@ -19,6 +21,7 @@ import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 class BookingMapperTest {
 
@@ -35,7 +38,11 @@ class BookingMapperTest {
 
   @BeforeEach
   void setup() {
-    mapper = new BookingMapper();
+    StudioSettings settings = new StudioSettings();
+    settings.setCancellationWindowHours(24);
+    StudioSettingsService settingsService = Mockito.mock(StudioSettingsService.class);
+    Mockito.lenient().when(settingsService.getSettings()).thenReturn(settings);
+    mapper = new BookingMapper(settingsService);
 
     User user =
         User.builder()
@@ -80,6 +87,13 @@ class BookingMapperTest {
   }
 
   @Test
+  void mapDetail_givenBookingForAPerson_hasCancelFreeUntilOneWindowBeforeTheStart() {
+    BookingDetail detail = mapper.mapDetail(booking, BookingStatusType.BOOKED);
+
+    assertThat(detail.cancelFreeUntil().toInstant()).isEqualTo(FROM.minusHours(24).toInstant());
+  }
+
+  @Test
   void mapDetail_givenStudioBooking_hasNoPersonAndIsForStudio() {
     BookingDetail detail = mapper.mapDetail(studioBooking(), BookingStatusType.BOOKED);
 
@@ -89,6 +103,7 @@ class BookingMapperTest {
     assertThat(detail.classType()).isEqualTo(ClassType.UNAVAILABLE);
     assertThat(detail.totalPrice()).isEqualByComparingTo(BigDecimal.ZERO);
     assertThat(detail.forStudio()).isTrue();
+    assertThat(detail.cancelFreeUntil()).isNull();
   }
 
   @Test

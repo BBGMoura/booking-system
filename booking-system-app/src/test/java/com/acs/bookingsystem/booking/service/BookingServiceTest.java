@@ -22,9 +22,13 @@ import com.acs.bookingsystem.common.exception.model.ErrorCode;
 import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
 import com.acs.bookingsystem.danceclass.service.DanceClassService;
+import com.acs.bookingsystem.settings.entity.StudioSettings;
+import com.acs.bookingsystem.settings.service.StudioSettingsService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -35,6 +39,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -50,6 +55,11 @@ class BookingServiceTest {
   @Mock private BookingValidator bookingValidator;
   @Mock private DanceClassService danceClassService;
   @Mock private AdvisoryLockRepository advisoryLockRepository;
+
+  @Mock private StudioSettingsService settingsService;
+
+  @Spy
+  private final Clock clock = Clock.fixed(Instant.parse("2025-06-01T10:00:00Z"), ZoneOffset.UTC);
 
   @InjectMocks private BookingService bookingService;
 
@@ -83,7 +93,12 @@ class BookingServiceTest {
           OffsetDateTime.of(2025, 6, 2, 10, 0, 0, 0, ZoneOffset.UTC),
           OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC));
 
-  private final Booking booking = Booking.builder().uid(BOOKING_UID).bookedFor(user).build();
+  private final Booking booking =
+      Booking.builder()
+          .uid(BOOKING_UID)
+          .bookedFor(user)
+          .bookedFrom(OffsetDateTime.parse("2025-06-02T10:00:00Z"))
+          .build();
 
   // --- createBooking ---
 
@@ -324,9 +339,77 @@ class BookingServiceTest {
     when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
         .thenReturn(Optional.of(booking));
 
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
+
     bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID);
 
     verify(bookingStatusService).save(booking, user, BookingStatusType.CANCELLED);
+  }
+
+  @Test
+  void givenCancelledInsideTheWindow_whenCancelBookingByUserId_thenIsCharged() {
+    // The clock is 2025-06-01T10:00Z, 23 h before the start
+    Booking soon = bookingStartingAt("2025-06-02T09:00:00Z");
+    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+        .thenReturn(Optional.of(soon));
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
+
+    assertThat(bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID)).isTrue();
+  }
+
+  @Test
+  void givenCancelledExactlyAtTheWindowEdge_whenCancelBookingByUserId_thenIsNotCharged() {
+    Booking edge = bookingStartingAt("2025-06-02T10:00:00Z");
+    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+        .thenReturn(Optional.of(edge));
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
+
+    assertThat(bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID)).isFalse();
+  }
+
+  @Test
+  void givenAWindowOfZero_whenCancelBookingByUserId_thenIsNeverCharged() {
+    Booking soon = bookingStartingAt("2025-06-01T10:30:00Z");
+    when(bookingRepository.findByUidAndBookedForId(BOOKING_UID, USER_ID))
+        .thenReturn(Optional.of(soon));
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(0));
+
+    assertThat(bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID)).isFalse();
+  }
+
+  @Test
+  void givenStudioBooking_whenAdminCancelsInsideTheWindow_thenIsNotCharged() {
+    Booking studio =
+        Booking.builder()
+            .uid(BOOKING_UID)
+            .bookedFrom(OffsetDateTime.parse("2025-06-01T10:30:00Z"))
+            .build();
+    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(studio));
+
+    assertThat(bookingService.cancelBooking(BOOKING_UID, admin)).isFalse();
+  }
+
+  @Test
+  void givenCancelledInsideTheWindow_whenAdminCancelsBooking_thenIsCharged() {
+    Booking soon = bookingStartingAt("2025-06-01T12:00:00Z");
+    when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(soon));
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
+
+    assertThat(bookingService.cancelBooking(BOOKING_UID, admin)).isTrue();
+  }
+
+  private Booking bookingStartingAt(String instant) {
+    return Booking.builder()
+        .uid(BOOKING_UID)
+        .bookedFor(user)
+        .bookedFrom(OffsetDateTime.parse(instant))
+        .build();
+  }
+
+  private static StudioSettings settingsWithWindow(int hours) {
+    StudioSettings settings = new StudioSettings();
+    settings.setCancellationWindowHours(hours);
+    return settings;
   }
 
   @Test
@@ -345,6 +428,7 @@ class BookingServiceTest {
   @Test
   void givenValidUid_whenAdminCancelsBooking_thenInsertsCancelledStatusWithAdminAsCreatedBy() {
     when(bookingRepository.findByUid(BOOKING_UID)).thenReturn(Optional.of(booking));
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
 
     bookingService.cancelBooking(BOOKING_UID, admin);
 

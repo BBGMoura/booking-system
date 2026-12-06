@@ -81,7 +81,8 @@ class BookingControllerTest {
           OffsetDateTime.of(2025, 6, 2, 10, 0, 0, 0, ZoneOffset.UTC),
           OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
           BigDecimal.TEN,
-          false);
+          false,
+          OffsetDateTime.of(2025, 6, 1, 10, 0, 0, 0, ZoneOffset.UTC));
 
   private final BookingSummary bookingSummary =
       new BookingSummary(
@@ -186,7 +187,8 @@ class BookingControllerTest {
             OffsetDateTime.of(2025, 6, 2, 10, 0, 0, 0, ZoneOffset.UTC),
             OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
             BigDecimal.ZERO,
-            true);
+            true,
+            null);
     when(bookingService.getBookingByUidAndUser(BOOKING_UID, user.getId()))
         .thenReturn(bookingWithStatus);
     when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
@@ -197,6 +199,7 @@ class BookingControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.forStudio").value(true))
         .andExpect(jsonPath("$.userUid").doesNotExist())
+        .andExpect(jsonPath("$.cancelFreeUntil").doesNotExist())
         .andExpect(jsonPath("$.classType").value("UNAVAILABLE"));
   }
 
@@ -433,12 +436,38 @@ class BookingControllerTest {
   }
 
   @Test
-  void givenValidBookingUid_whenCancelBooking_thenReturns204() throws Exception {
+  void givenValidBookingUid_whenCancelBooking_thenReturnsChargedFalse() throws Exception {
+    when(bookingService.cancelBookingByUserId(eq(BOOKING_UID), any(Long.class))).thenReturn(false);
+
     mockMvc
         .perform(delete("/api/v1/bookings/{bookingUid}", BOOKING_UID))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.charged").value(false));
 
     verify(bookingService).cancelBookingByUserId(eq(BOOKING_UID), any(Long.class));
+  }
+
+  @Test
+  void givenLateCancellation_whenCancelBooking_thenReturnsChargedTrue() throws Exception {
+    when(bookingService.cancelBookingByUserId(eq(BOOKING_UID), any(Long.class))).thenReturn(true);
+
+    mockMvc
+        .perform(delete("/api/v1/bookings/{bookingUid}", BOOKING_UID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.charged").value(true));
+  }
+
+  @Test
+  void givenBookingForAPerson_whenGetBooking_thenReturnsCancelFreeUntil() throws Exception {
+    when(bookingService.getBookingByUidAndUser(BOOKING_UID, user.getId()))
+        .thenReturn(bookingWithStatus);
+    when(viewFactory.createView(any(BookingWithStatus.class), eq(ViewType.DETAIL)))
+        .thenReturn(bookingDetail);
+
+    mockMvc
+        .perform(get("/api/v1/bookings/{uid}", BOOKING_UID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.cancelFreeUntil").value("2025-06-01T10:00:00Z"));
   }
 
   @Test

@@ -82,7 +82,8 @@ class BookingAdminControllerTest {
           OffsetDateTime.of(2025, 6, 2, 10, 0, 0, 0, ZoneOffset.UTC),
           OffsetDateTime.of(2025, 6, 2, 11, 0, 0, 0, ZoneOffset.UTC),
           BigDecimal.TEN,
-          false);
+          false,
+          OffsetDateTime.of(2025, 6, 1, 10, 0, 0, 0, ZoneOffset.UTC));
 
   @BeforeEach
   void setup() {
@@ -245,11 +246,24 @@ class BookingAdminControllerTest {
   }
 
   @Test
-  void givenAdmin_whenCancelBooking_thenReturns204() throws Exception {
+  void givenAdmin_whenCancelBooking_thenReturnsChargedFalse() throws Exception {
+    when(bookingService.cancelBooking(BOOKING_UID, adminUser)).thenReturn(false);
+
     mockMvc
         .perform(delete("/api/v1/admin/bookings/{bookingUid}", BOOKING_UID))
-        .andExpect(status().isNoContent());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.charged").value(false));
 
     verify(bookingService).cancelBooking(BOOKING_UID, adminUser);
+  }
+
+  @Test
+  void givenLateCancellation_whenAdminCancelsBooking_thenReturnsChargedTrue() throws Exception {
+    when(bookingService.cancelBooking(BOOKING_UID, adminUser)).thenReturn(true);
+
+    mockMvc
+        .perform(delete("/api/v1/admin/bookings/{bookingUid}", BOOKING_UID))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.charged").value(true));
   }
 }

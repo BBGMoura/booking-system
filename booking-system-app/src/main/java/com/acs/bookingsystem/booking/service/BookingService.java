@@ -1,6 +1,7 @@
 package com.acs.bookingsystem.booking.service;
 
 import com.acs.bookingsystem.booking.BookingWithStatus;
+import com.acs.bookingsystem.booking.LateCancellationRule;
 import com.acs.bookingsystem.booking.entity.Booking;
 import com.acs.bookingsystem.booking.enums.BookingStatusType;
 import com.acs.bookingsystem.booking.enums.Room;
@@ -17,9 +18,11 @@ import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
 import com.acs.bookingsystem.danceclass.service.DanceClassService;
 import com.acs.bookingsystem.payment.PriceCalculator;
+import com.acs.bookingsystem.settings.service.StudioSettingsService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +47,8 @@ public class BookingService {
   private final BookingValidator bookingValidator;
   private final DanceClassService danceClassService;
   private final AdvisoryLockRepository advisoryLockRepository;
+  private final StudioSettingsService settingsService;
+  private final Clock clock;
 
   public BookingWithStatus getBookingByUid(UUID uid) {
     Booking booking = fetchBookingByUid(uid);
@@ -208,17 +213,30 @@ public class BookingService {
     return danceClassService.getActiveDanceClass(type, bookedFor.getRole());
   }
 
+  /** Returns whether the cancellation is charged, i.e. late under the current window. */
   @Transactional
-  public void cancelBookingByUserId(UUID bookingUid, Long userId) {
+  public boolean cancelBookingByUserId(UUID bookingUid, Long userId) {
     Booking booking = fetchBookingByUidAndUser(bookingUid, userId);
-    bookingStatusService.save(booking, booking.getBookedFor(), BookingStatusType.CANCELLED);
+    return cancel(booking, booking.getBookedFor());
   }
 
+  /** Returns whether the cancellation is charged, i.e. late under the current window. */
   @Transactional
   @PreAuthorize("hasRole('ROLE_ADMIN')")
-  public void cancelBooking(UUID bookingUid, User admin) {
+  public boolean cancelBooking(UUID bookingUid, User admin) {
     Booking booking = fetchBookingByUid(bookingUid);
-    bookingStatusService.save(booking, admin, BookingStatusType.CANCELLED);
+    return cancel(booking, admin);
+  }
+
+  private boolean cancel(Booking booking, User cancelledBy) {
+    bookingStatusService.save(booking, cancelledBy, BookingStatusType.CANCELLED);
+    if (booking.isForStudio()) {
+      return false;
+    }
+    return LateCancellationRule.isLate(
+        booking.getBookedFrom().toInstant(),
+        clock.instant(),
+        settingsService.getSettings().getCancellationWindowHours());
   }
 
   @Transactional

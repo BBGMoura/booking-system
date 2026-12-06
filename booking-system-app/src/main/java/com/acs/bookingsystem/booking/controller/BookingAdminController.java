@@ -7,6 +7,7 @@ import com.acs.bookingsystem.booking.service.BookingService;
 import com.acs.bookingsystem.booking.view.BookingViewFactory;
 import com.acs.bookingsystem.booking.view.ViewType;
 import com.acs.bookingsystem.booking.view.dto.BookingView;
+import com.acs.bookingsystem.booking.view.dto.CancelBookingResponse;
 import com.acs.bookingsystem.security.CurrentUser;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.service.UserService;
@@ -66,9 +67,9 @@ public class BookingAdminController {
   }
 
   @DeleteMapping("/{bookingUid}")
-  public ResponseEntity<Void> cancelBooking(
+  public ResponseEntity<CancelBookingResponse> cancelBooking(
       @CurrentUser User admin, @PathVariable UUID bookingUid) {
-    bookingService.cancelBooking(bookingUid, admin);
-    return ResponseEntity.noContent().build();
+    boolean charged = bookingService.cancelBooking(bookingUid, admin);
+    return ResponseEntity.ok(new CancelBookingResponse(charged));
   }
 }

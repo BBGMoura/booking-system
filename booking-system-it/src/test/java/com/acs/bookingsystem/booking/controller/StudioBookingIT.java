@@ -136,7 +136,8 @@ class StudioBookingIT extends BaseIntegrationTest {
     ResponseEntity<String> cancel =
         send(HttpMethod.DELETE, "/api/v1/admin/bookings/" + uid, adminToken, null);
 
-    assertThat(cancel.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+    assertThat(cancel.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(json(cancel).get("charged").asBoolean()).isFalse();
   }
 
   @Test
