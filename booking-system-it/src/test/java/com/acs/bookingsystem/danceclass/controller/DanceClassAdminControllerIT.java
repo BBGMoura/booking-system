@@ -100,4 +100,49 @@ class DanceClassAdminControllerIT extends BaseIntegrationTest {
 
     assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
   }
+
+  private ResponseEntity<String> send(
+      HttpMethod method, String path, String token, String jsonBody) {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setBearerAuth(token);
+    headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
+    return restTemplate.exchange(
+        URL + path, method, new HttpEntity<>(jsonBody, headers), String.class);
+  }
+
+  @Test
+  void givenAdmin_whenGetClassTypes_thenReturnsRoomHireTypesOnly() throws Exception {
+    ResponseEntity<String> response =
+        send(HttpMethod.GET, "/class-types", tokenFor(Role.ROLE_ADMIN), null);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    assertThat(objectMapper.readTree(response.getBody()).toString())
+        .isEqualTo("[\"PRIVATE\",\"PRACTICE\",\"OTHER\"]");
+  }
+
+  @Test
+  void givenStudioUseType_whenCreateFloorFee_thenReturnsBadRequest() throws Exception {
+    for (String type : new String[] {"GROUP", "UNAVAILABLE"}) {
+      ResponseEntity<String> response =
+          send(
+              HttpMethod.POST,
+              "",
+              tokenFor(Role.ROLE_ADMIN),
+              "{\"classType\":\"" + type + "\",\"pricePerHour\":10,\"role\":\"ROLE_USER\"}");
+
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+      assertThat(response.getBody())
+          .contains("Group class and Closed aren't room hire, so they don't have a floor fee.");
+    }
+  }
+
+  @Test
+  void givenStudioUseType_whenTurnOffFloorFee_thenReturnsBadRequest() {
+    for (String type : new String[] {"GROUP", "UNAVAILABLE"}) {
+      ResponseEntity<String> response =
+          send(HttpMethod.DELETE, "/" + type, tokenFor(Role.ROLE_ADMIN), null);
+
+      assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+  }
 }
