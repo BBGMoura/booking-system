@@ -2,12 +2,14 @@ package com.acs.bookingsystem.booking.repository;
 
 import com.acs.bookingsystem.booking.entity.Booking;
 import com.acs.bookingsystem.booking.enums.Room;
+import jakarta.persistence.LockModeType;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -34,6 +36,17 @@ public interface BookingRepository
   Optional<Booking> findByUid(UUID uid);
 
   Optional<Booking> findByUidAndBookedForId(UUID uid, Long userId);
+
+  // Cancelling locks the booking's row so that two cancels of the same booking run one after the
+  // other: the second then sees CANCELLED and is refused, rather than both writing a CANCELLED row.
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT b FROM Booking b WHERE b.uid = :uid")
+  Optional<Booking> findByUidForUpdate(@Param("uid") UUID uid);
+
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("SELECT b FROM Booking b WHERE b.uid = :uid AND b.bookedFor.id = :userId")
+  Optional<Booking> findByUidAndBookedForIdForUpdate(
+      @Param("uid") UUID uid, @Param("userId") Long userId);
 
   @Query(
       "SELECT b FROM Booking b "
