@@ -1,0 +1,63 @@
+name: Promote to production
+
+# Deploys an image that is already built and running on dev. Nothing is rebuilt.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA to deploy. Leave empty for the commit currently on dev. To roll back, enter an older SHA.
+        required: false
+        type: string
+
+env:
+  IMAGE: brunamoura/booking-system-image
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    # The `production` environment requires Bruna's approval before this job starts.
+    environment: production
+
+    steps:
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Work out which commit to promote
+        id: target
+        env:
+          INPUT_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          sha="${INPUT_SHA}"
+          if [ -z "$sha" ]; then
+            # The `dev` tag and the SHA tag point at the same image digest, so find the SHA tag
+            # that shares the dev digest.
+            dev_digest=$(docker buildx imagetools inspect "${IMAGE}:dev" --format '{{json .Manifest.Digest}}' | tr -d '"')
+            sha=$(curl --fail --silent --show-error \
+              "https://hub.docker.com/v2/repositories/${IMAGE}/tags?page_size=100" \
+              | jq -r --arg d "$dev_digest" '.results[] | select(.digest == $d and (.name | test("^[0-9a-f]{40}$"))) | .name' \
+              | head -n1)
+          fi
+          if ! echo "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Could not work out a full 40-character commit SHA (got '${sha}')." >&2
+            exit 1
+          fi
+          docker buildx imagetools inspect "${IMAGE}:${sha}" > /dev/null
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
+          echo "Promoting ${sha}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Tag the image as prod
+        run: docker buildx imagetools create --tag "${IMAGE}:prod" "${IMAGE}:${{ steps.target.outputs.sha }}"
+
+      - name: Deploy to production
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND_PROD }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          curl --fail --silent --show-error --request POST \
+            "${RENDER_DEPLOY_HOOK}&imgURL=docker.io%2F${IMAGE//\//%2F}%3A${SHA}"
