@@ -1,6 +1,7 @@
 package com.acs.bookingsystem.danceclass.service;
 
 import com.acs.bookingsystem.common.exception.NotFoundException;
+import com.acs.bookingsystem.common.exception.RequestException;
 import com.acs.bookingsystem.common.exception.model.ErrorCode;
 import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
@@ -8,6 +9,7 @@ import com.acs.bookingsystem.danceclass.repository.DanceClassRepository;
 import com.acs.bookingsystem.danceclass.request.DanceClassRequest;
 import com.acs.bookingsystem.user.enums.Role;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +26,7 @@ public class DanceClassService {
 
   @PreAuthorize("hasRole('ROLE_ADMIN')")
   public DanceClass createDanceClass(DanceClassRequest danceClassRequest) {
+    requireRoomHire(danceClassRequest.classType());
     danceClassRepository
         .findByActiveIsTrueAndClassType(danceClassRequest.classType())
         .ifPresent(this::deactivateDanceClass);
@@ -36,6 +39,11 @@ public class DanceClassService {
             danceClassRequest.role());
 
     return danceClassRepository.save(danceClass);
+  }
+
+  /** The booking types an admin can set a floor fee for: room hire only. */
+  public List<ClassType> getRoomHireClassTypes() {
+    return Arrays.stream(ClassType.values()).filter(ClassType::isRoomHire).toList();
   }
 
   @PreAuthorize("hasRole('ROLE_ADMIN')")
@@ -84,6 +92,7 @@ public class DanceClassService {
 
   @PreAuthorize("hasRole('ROLE_ADMIN')")
   public void deactivateDanceClassByClassType(ClassType classType) {
+    requireRoomHire(classType);
     final DanceClass danceClass =
         danceClassRepository
             .findByActiveIsTrueAndClassType(classType)
@@ -96,6 +105,15 @@ public class DanceClassService {
                         ErrorCode.INVALID_DANCE_CLASS_REQUEST));
 
     deactivateDanceClass(danceClass);
+  }
+
+  /** Group class and Closed are studio use, so they have no floor fee to set or turn off. */
+  private void requireRoomHire(ClassType classType) {
+    if (!classType.isRoomHire()) {
+      throw new RequestException(
+          "Group class and Closed aren't room hire, so they don't have a floor fee.",
+          ErrorCode.INVALID_DANCE_CLASS_REQUEST);
+    }
   }
 
   private void deactivateDanceClass(DanceClass danceClass) {

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.acs.bookingsystem.common.exception.NotFoundException;
+import com.acs.bookingsystem.common.exception.RequestException;
 import com.acs.bookingsystem.danceclass.DanceClassTestData;
 import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
@@ -150,5 +151,35 @@ class DanceClassServiceTest {
     assertEquals(
         List.of(ClassType.UNAVAILABLE),
         danceClassService.getAllActiveDanceClassTypes(Role.ROLE_ADMIN));
+  }
+
+  @Test
+  void getRoomHireClassTypes_returnsOnlyRoomHireTypes() {
+    assertEquals(
+        List.of(ClassType.PRIVATE, ClassType.PRACTICE, ClassType.OTHER),
+        danceClassService.getRoomHireClassTypes());
+  }
+
+  @Test
+  void givenStudioUseType_createDanceClass_throwsRequestException() {
+    for (ClassType type : List.of(ClassType.GROUP, ClassType.UNAVAILABLE)) {
+      DanceClassRequest request = new DanceClassRequest(type, BigDecimal.TEN, Role.ROLE_USER);
+
+      RequestException e =
+          assertThrows(RequestException.class, () -> danceClassService.createDanceClass(request));
+      assertEquals(
+          "Group class and Closed aren't room hire, so they don't have a floor fee.",
+          e.getMessage());
+    }
+    verify(danceClassRepository, never()).save(any());
+  }
+
+  @Test
+  void givenStudioUseType_deactivateDanceClass_throwsRequestException() {
+    for (ClassType type : List.of(ClassType.GROUP, ClassType.UNAVAILABLE)) {
+      assertThrows(
+          RequestException.class, () -> danceClassService.deactivateDanceClassByClassType(type));
+    }
+    verify(danceClassRepository, never()).save(any());
   }
 }
