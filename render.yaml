@@ -1,5 +1,6 @@
 # Render Blueprint for the backend in the Booking Portal Dev workspace.
 # Describes the service as it exists today; secret values are set in the Render dashboard.
+# Production has its own Blueprint, render.prod-api.yaml, connected in the prod API workspace.
 # The UI service has its own Blueprint in the booking-ui repo.
 # Every variable is explained in CONFIG.md.
 services:
@@ -7,10 +8,12 @@ services:
     name: booking-system-backend
     runtime: image
     image:
-      url: docker.io/brunamoura/booking-system-image:latest
+      url: docker.io/brunamoura/booking-system-image:dev
     plan: free
     region: frankfurt
+    # Deployed by the push workflow calling the deploy hook, not by Render watching the registry.
     autoDeployTrigger: "off"
+    healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: dev

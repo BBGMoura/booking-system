@@ -98,7 +98,24 @@ Which setting lives in a file, in Render or in GitHub, for each environment: see
 
 ## Deployment
 
-[`render.yaml`](render.yaml) is a Render Blueprint describing the backend service
-(`booking-system-backend`) in the dev workspace. The UI has its own Blueprint in the booking-ui
-repo. Secret values are not in git; they are set in the Render dashboard (variables marked
-`sync: false`).
+- **Dev:** merging to `master` deploys the backend to dev automatically. `push_master_docker.yml`
+  builds the image, pushes it tagged with the commit SHA and `dev`, and calls the dev Render deploy
+  hook (`RENDER_DEPLOY_HOOK_BACKEND_DEV`).
+- **Production:** run the **Promote to production** workflow (Actions tab). It deploys the commit
+  that is on dev, or the SHA you enter, after approval in the `production` GitHub environment. Use
+  an older SHA to roll back. The UI has the same workflow in the booking-ui repo.
+- **Health check:** `/actuator/health` returns `{"status":"UP"}` without signing in. It is the only
+  Actuator endpoint exposed.
+
+Render Blueprints, one per workspace (a resource can be managed by only one Blueprint). Connect
+each in its own workspace using the Blueprint Path field:
+
+| File | Workspace |
+| --- | --- |
+| [`render.yaml`](render.yaml) | Booking Portal Dev (backend) |
+| [`render.prod-api.yaml`](render.prod-api.yaml) | Booking Portal Prod API |
+| `render.prod-ui.yaml` in booking-ui | Booking Portal Prod UI |
+
+Secret values are not in git; they are set in the Render dashboard (variables marked
+`sync: false`). See [RUNBOOK.md](RUNBOOK.md) for promoting, rolling back, secrets, restoring the
+database and what to check after a deploy.

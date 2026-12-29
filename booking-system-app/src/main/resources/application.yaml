@@ -38,6 +38,16 @@ logging:
   level:
     com.acs.bookingsystem: INFO
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never
+
 jwt:
   secret:
     key: ${JWT_SECRET}

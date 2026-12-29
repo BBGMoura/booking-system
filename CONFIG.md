@@ -59,7 +59,9 @@ prod: the prod workspace).
 | `CI` | UI | Set by GitHub Actions; read by `playwright.config.ts` | — | — | — | No |
 | `DOCKER_USERNAME` | Backend CI | GitHub secret, booking-system repo (`push_master_docker.yml`) | — | used by CI | used by CI | secret |
 | `DOCKER_PASSWORD` | Backend CI | GitHub secret, booking-system repo (`push_master_docker.yml`) | — | used by CI | used by CI | secret |
-| Deploy hooks (names set by the deployment ticket) | CI | GitHub secrets | — | one per service | one per service | secret |
+| `RENDER_DEPLOY_HOOK_BACKEND_DEV` | Backend CI | GitHub secret, booking-system repo (`push_master_docker.yml`) | — | used by CI | — | secret |
+| `RENDER_DEPLOY_HOOK_BACKEND_PROD` | Backend CI | GitHub secret, booking-system repo, `production` environment (`promote_to_production.yml`) | — | — | used by CI | secret |
+| `RENDER_DEPLOY_HOOK_UI_PROD` | UI CI | GitHub secret, booking-ui repo, `production` environment (`promote_to_production.yml`) | — | — | used by CI | secret |
 | `PROD_DATABASE_URL` | Backup job | GitHub secret. **Not used by any workflow yet** | — | — | planned | secret |
 | `BACKUP_AGE_PUBLIC_KEY` | Backup job | GitHub secret. **Not used by any workflow yet** | — | — | planned | No (public key), but keep with the other backup secrets |
 
