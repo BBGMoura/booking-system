@@ -62,7 +62,7 @@ Resend example:
 EMAIL_ADDRESS=bookings@acsdance.uk
 EMAIL_PASSWORD=<Resend API key with sending access only>
 EMAIL_SMTP_SERVER=smtp.resend.com
-EMAIL_SMTP_PORT=465
+EMAIL_SMTP_PORT=2465
 EMAIL_SMTP_TRANSPORT_STRATEGY=SMTPS
 EMAIL_SMTP_USERNAME=resend
 EMAIL_REPLY_TO=<the ACS mailbox>

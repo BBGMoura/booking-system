@@ -44,26 +44,28 @@ class EmailServiceTest {
   }
 
   @Test
-  void sendInvitationEmail_sendsEmailWithCorrectSubjectAndBody() {
+  void sendInvitationEmail_replacesLinkPlaceholderAndSendsEmail() {
     EmailProperties.Sender sender = new EmailProperties.Sender();
     sender.setAddress("noreply@example.com");
 
     EmailProperties.Template template = new EmailProperties.Template();
     template.setSubject("You're invited!");
-    template.setBody("Welcome to the system.");
+    template.setBody("Sign up here: {registrationLink}");
 
     when(emailProperties.getSender()).thenReturn(sender);
     when(emailProperties.getTemplate())
         .thenReturn(Map.of(TemplateType.INVITATION.getKey(), template));
 
-    emailService.sendInvitationEmail("user@example.com");
+    emailService.sendInvitationEmail("user@example.com", "https://example.com/register");
 
     verify(mailer)
         .sendMail(
             argThat(
                 email ->
                     email.getSubject().equals("You're invited!")
-                        && email.getPlainText().equals("Welcome to the system.")));
+                        && email
+                            .getPlainText()
+                            .equals("Sign up here: https://example.com/register")));
   }
 
   @Test
@@ -73,14 +75,14 @@ class EmailServiceTest {
 
     EmailProperties.Template template = new EmailProperties.Template();
     template.setSubject("You're invited!");
-    template.setBody("Welcome to the system.");
+    template.setBody("Sign up here: {registrationLink}");
 
     when(emailProperties.getSender()).thenReturn(sender);
     when(emailProperties.getReplyTo()).thenReturn("studio@example.com");
     when(emailProperties.getTemplate())
         .thenReturn(Map.of(TemplateType.INVITATION.getKey(), template));
 
-    emailService.sendInvitationEmail("user@example.com");
+    emailService.sendInvitationEmail("user@example.com", "https://example.com/register");
 
     verify(mailer)
         .sendMail(
@@ -98,14 +100,14 @@ class EmailServiceTest {
 
     EmailProperties.Template template = new EmailProperties.Template();
     template.setSubject("You're invited!");
-    template.setBody("Welcome to the system.");
+    template.setBody("Sign up here: {registrationLink}");
 
     when(emailProperties.getSender()).thenReturn(sender);
     when(emailProperties.getReplyTo()).thenReturn("");
     when(emailProperties.getTemplate())
         .thenReturn(Map.of(TemplateType.INVITATION.getKey(), template));
 
-    emailService.sendInvitationEmail("user@example.com");
+    emailService.sendInvitationEmail("user@example.com", "https://example.com/register");
 
     verify(mailer).sendMail(argThat(email -> email.getReplyToRecipients().isEmpty()));
   }

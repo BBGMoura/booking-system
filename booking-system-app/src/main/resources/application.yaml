@@ -89,6 +89,9 @@ admin:
 password-reset:
   url: ${PASSWORD_RESET_URL}
 
+registration:
+  url: ${REGISTRATION_URL}
+
 email:
   sender:
     address: ${EMAIL_ADDRESS}

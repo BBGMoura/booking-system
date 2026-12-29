@@ -42,12 +42,13 @@ prod: the prod workspace).
 | `EMAIL_ADDRESS` | Backend | `application-local.yaml` default; Render: backend service | `bookings@example.com` (default) | required | required | No |
 | `EMAIL_PASSWORD` | Backend | `application-local.yaml` default; Render: backend service (Resend API key) | `mailpit` (default, ignored by Mailpit) | required | required | secret |
 | `EMAIL_SMTP_SERVER` | Backend | `application-local.yaml` default; Render: backend service | `localhost` (default) | required (`smtp.resend.com`) | required (`smtp.resend.com`) | No |
-| `EMAIL_SMTP_PORT` | Backend | `application-local.yaml` default; Render: backend service | `1025` (default) | required (`465`) | required (`465`) | No |
+| `EMAIL_SMTP_PORT` | Backend | `application-local.yaml` default; Render: backend service | `1025` (default) | required (`2465`; Render's free plan blocks 25, 465 and 587) | required (`2465`) | No |
 | `EMAIL_SMTP_TRANSPORT_STRATEGY` | Backend | `application-local.yaml` default; Render: backend service | `SMTP` (default) | required (`SMTPS`) | required (`SMTPS`) | No |
 | `EMAIL_SMTP_USERNAME` | Backend | Render: backend service. Blank means the value of `EMAIL_ADDRESS` | blank | `resend` | `resend` | No |
 | `EMAIL_REPLY_TO` | Backend | Render: backend service | blank | optional | optional | No |
 | `ALLOWED_ORIGINS` | Backend | file default `http://localhost:3000` (`local`, `dev`); Render: backend service | `http://localhost:3000` (default) | the dev UI origin, plus PR previews if wanted | required: the prod UI origin only | No |
 | `PASSWORD_RESET_URL` | Backend | `application-local.yaml` default; Render: backend service | `http://localhost:3000/reset-password` (default) | required: the dev UI's `/reset-password` | required: the prod UI's `/reset-password` | No |
+| `REGISTRATION_URL` | Backend | `application-local.yaml` default; Render: backend service | `http://localhost:3000/register` (default) | required: the dev UI's `/register` | required: the prod UI's `/register` | No |
 | `ADMIN_BOOTSTRAP_EMAIL` | Backend | Render: backend service | optional | optional | set for the first deploy, then remove | No |
 | `ADMIN_BOOTSTRAP_PASSWORD` | Backend | Render: backend service | optional | optional | set for the first deploy, then remove | secret |
 | `JAVA_TOOL_OPTIONS` (JVM memory, e.g. `-Xmx384m`) | Backend | Render: backend service. Read by the JVM itself, not by the app; the `Dockerfile` sets no memory options | unset | set to fit the plan | set to fit the plan | No |
