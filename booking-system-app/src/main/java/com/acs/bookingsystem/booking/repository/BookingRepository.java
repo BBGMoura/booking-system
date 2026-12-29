@@ -54,4 +54,32 @@ public interface BookingRepository
           + "AND b.bookedTo > CURRENT_TIMESTAMP "
           + "AND (SELECT bs.status FROM BookingStatus bs WHERE bs.booking = b ORDER BY bs.createdOn DESC LIMIT 1) = 'BOOKED'")
   List<Booking> findActiveBookingsByUserId(@Param("userId") Long userId);
+
+  // Invoicing reads the status itself so it can tell when a cancellation happened. A booking
+  // already on an invoice is skipped, and free ones are left out because they never produce a
+  // charge.
+  @Query(
+      "SELECT b FROM Booking b "
+          + "WHERE b.bookedFor.id = :userId "
+          + "AND b.bookedFrom >= :from AND b.bookedFrom < :to "
+          + "AND b.totalPrice > 0 "
+          + "AND NOT EXISTS (SELECT 1 FROM InvoiceCharge c WHERE c.booking = b) "
+          + "ORDER BY b.bookedFrom ASC")
+  List<Booking> findUnchargedStartingBetween(
+      @Param("userId") Long userId,
+      @Param("from") OffsetDateTime from,
+      @Param("to") OffsetDateTime to);
+
+  @Query(
+      "SELECT b FROM Booking b "
+          + "WHERE b.bookedFor.id = :userId "
+          + "AND b.bookedFrom >= :from "
+          + "AND b.totalPrice > 0 "
+          + "AND NOT EXISTS (SELECT 1 FROM InvoiceCharge c WHERE c.booking = b) "
+          + "ORDER BY b.bookedFrom ASC")
+  List<Booking> findUnchargedStartingFrom(
+      @Param("userId") Long userId, @Param("from") OffsetDateTime from);
+
+  @Query("SELECT MIN(b.bookedFrom) FROM Booking b WHERE b.bookedFor.id = :userId")
+  Optional<OffsetDateTime> findFirstBookedFrom(@Param("userId") Long userId);
 }

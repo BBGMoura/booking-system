@@ -9,6 +9,7 @@ import com.acs.bookingsystem.booking.service.BookingService;
 import com.acs.bookingsystem.common.email.EmailService;
 import com.acs.bookingsystem.common.exception.NotFoundException;
 import com.acs.bookingsystem.common.exception.RequestException;
+import com.acs.bookingsystem.invoice.service.InvoiceService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
 import com.acs.bookingsystem.user.model.UserProfile;
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -40,6 +42,7 @@ class UserServiceTest {
   @Mock private UserRepository userRepository;
   @Mock private BookingService bookingService;
   @Mock private EmailService emailService;
+  @Mock private InvoiceService invoiceService;
 
   @InjectMocks private UserService userService;
 
@@ -217,6 +220,7 @@ class UserServiceTest {
 
     assertThat(response.enabled()).isFalse();
     verify(bookingService).cancelAllBookingsByUserId(USER_ID, user);
+    verify(invoiceService).issueFinalInvoice(user);
   }
 
   // --- enableUser (admin) ---
@@ -230,6 +234,7 @@ class UserServiceTest {
 
     assertThat(response.enabled()).isTrue();
     verify(bookingService, never()).cancelAllBookingsByUserId(any(Long.class), any());
+    verifyNoInteractions(invoiceService);
   }
 
   // --- disableUser by uid (admin) ---
@@ -244,7 +249,9 @@ class UserServiceTest {
 
     assertThat(response.uid()).isEqualTo(USER_UID);
     assertThat(response.enabled()).isFalse();
-    verify(bookingService).cancelAllBookingsByUserId(USER_ID, admin);
+    InOrder inOrder = inOrder(bookingService, invoiceService);
+    inOrder.verify(bookingService).cancelAllBookingsByUserId(USER_ID, admin);
+    inOrder.verify(invoiceService).issueFinalInvoice(user);
   }
 
   // --- isEmailInvited ---
