@@ -1,12 +1,18 @@
 name: Promote to production
 
 # Deploys an image that is already built and running on dev. Nothing is rebuilt.
+# Runs as the last step of every merge (push_master_docker.yml), or by hand to roll back.
 on:
   workflow_dispatch:
     inputs:
       sha:
         description: Full commit SHA to deploy. Leave empty for the commit currently on dev. To roll back, enter an older SHA.
         required: false
+        type: string
+  workflow_call:
+    inputs:
+      sha:
+        required: true
         type: string
 
 env:
