@@ -66,11 +66,11 @@ Replace the hosts with the dev ones when checking dev.
 
 - `https://api.acsdance.uk/actuator/health` returns `{"status":"UP"}`. Render's health check uses
   the same path.
-- `https://booking.acsdance.uk` loads and shows the sign-in page.
+- `https://portal.acsdance.uk` loads and shows the sign-in page.
 - Sign in as an Admin and as a User.
 - Open the bookings calendar and check bookings load.
 - Create a booking, then cancel it.
-- Request a password reset and check the email arrives, with a link to `https://booking.acsdance.uk/reset-password`.
+- Request a password reset and check the email arrives, with a link to `https://portal.acsdance.uk/reset-password`.
 - Check the browser console has no CORS errors.
 - Check the Render logs for errors after start-up.
 
