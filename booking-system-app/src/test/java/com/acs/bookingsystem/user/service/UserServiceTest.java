@@ -33,6 +33,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
@@ -116,6 +117,7 @@ class UserServiceTest {
 
   @Test
   void givenNewEmail_whenInvite_thenCreatesUserAndSendsEmail() {
+    ReflectionTestUtils.setField(userService, "registrationUrl", "https://ui.example.com/register");
     InviteRequest request = new InviteRequest("new@example.com", Role.ROLE_USER);
     when(userRepository.findByEmail("new@example.com")).thenReturn(Optional.empty());
     when(userRepository.save(any())).thenReturn(user);
@@ -124,7 +126,7 @@ class UserServiceTest {
 
     assertThat(response.uid()).isEqualTo(USER_UID);
     assertThat(response.email()).isEqualTo(user.getEmail());
-    verify(emailService).sendInvitationEmail("new@example.com");
+    verify(emailService).sendInvitationEmail("new@example.com", "https://ui.example.com/register");
   }
 
   @Test
@@ -134,7 +136,7 @@ class UserServiceTest {
 
     assertThatThrownBy(() -> userService.invite(request)).isInstanceOf(RequestException.class);
 
-    verify(emailService, never()).sendInvitationEmail(any());
+    verify(emailService, never()).sendInvitationEmail(any(), any());
   }
 
   // --- registerUser ---

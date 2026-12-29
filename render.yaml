@@ -37,8 +37,9 @@ services:
         sync: false
       - key: EMAIL_SMTP_SERVER
         value: smtp.resend.com
+      # Not 465: Render's free plan blocks outbound 25, 465 and 587. Resend also listens on 2465.
       - key: EMAIL_SMTP_PORT
-        value: "465"
+        value: "2465"
       - key: EMAIL_SMTP_TRANSPORT_STRATEGY
         value: SMTPS
       - key: EMAIL_SMTP_USERNAME
@@ -47,6 +48,8 @@ services:
         sync: false
       - key: PASSWORD_RESET_URL
         sync: false
+      - key: REGISTRATION_URL
+        value: https://booking-ui-d6mq.onrender.com/register
       - key: ADMIN_BOOTSTRAP_EMAIL
         sync: false
       - key: ADMIN_BOOTSTRAP_PASSWORD

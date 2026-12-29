@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 @AllArgsConstructor
 public class EmailService {
   private static final String RESET_LINK_PLACEHOLDER = "{link}";
+  private static final String REGISTRATION_LINK_PLACEHOLDER = "{registrationLink}";
 
   private final EmailProperties emailProperties;
   private final Mailer mailer;
@@ -28,9 +29,10 @@ public class EmailService {
     sendEmail(recipientEmail, subject, body);
   }
 
-  public void sendInvitationEmail(String recipientEmail) {
+  public void sendInvitationEmail(String recipientEmail, String registrationLink) {
     EmailProperties.Template template = emailProperties.getTemplate().get(INVITATION.getKey());
-    sendEmail(recipientEmail, template.getSubject(), template.getBody());
+    String body = template.getBody().replace(REGISTRATION_LINK_PLACEHOLDER, registrationLink);
+    sendEmail(recipientEmail, template.getSubject(), body);
   }
 
   private void sendEmail(String recipientEmail, String subject, String content) {

@@ -28,7 +28,14 @@ class MailConfigTest {
 
     assertThat(mailer.getServerConfig().getUsername()).isEqualTo("resend");
     assertThat(mailer.getServerConfig().getHost()).isEqualTo("smtp.resend.com");
-    assertThat(mailer.getServerConfig().getPort()).isEqualTo(465);
+    assertThat(mailer.getServerConfig().getPort()).isEqualTo(2465);
+  }
+
+  @Test
+  void mailer_givesUpOnAnUnreachableServerAfterTenSeconds() {
+    Mailer mailer = new MailConfig(properties("resend")).mailer();
+
+    assertThat(mailer.getOperationalConfig().getSessionTimeout()).isEqualTo(10_000);
   }
 
   private static EmailProperties properties(String username) {
@@ -38,7 +45,7 @@ class MailConfigTest {
 
     EmailProperties.Smtp smtp = new EmailProperties.Smtp();
     smtp.setServer("smtp.resend.com");
-    smtp.setPort(465);
+    smtp.setPort(2465);
     smtp.setUsername(username);
 
     EmailProperties properties = new EmailProperties();

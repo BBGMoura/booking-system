@@ -24,3 +24,6 @@ jwt:
 
 password-reset:
   url: http://localhost:3000/reset-password
+
+registration:
+  url: http://localhost:3000/register
