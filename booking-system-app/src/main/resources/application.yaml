@@ -112,7 +112,7 @@ email:
     invitation:
       subject: "Invitation to Join the ACS Booking System"
       body: |
-        Dear User,
+        Hello,
         
         We are pleased to inform you that you now have access to our ACS Booking System!
         
@@ -128,7 +128,7 @@ email:
     resetPassword:
       subject: "Reset Your ACS Booking System Password"
       body: |
-        Dear User,
+        {greeting}
 
         You requested a password reset. Click the link below to set a new password:
 
