@@ -72,7 +72,8 @@ public class AuthenticationService {
             user -> {
               if (user.getPassword() == null) return;
               String token = jwtUtil.generatePasswordResetToken(email, user.getPassword());
-              emailService.sendPasswordResetEmail(email, passwordResetUrl + "?token=" + token);
+              emailService.sendPasswordResetEmail(
+                  email, user.getFirstName(), passwordResetUrl + "?token=" + token);
             });
   }
 
