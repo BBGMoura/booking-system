@@ -19,9 +19,9 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: ALLOWED_ORIGINS
-        value: https://booking.acsdance.uk
+        value: https://portal.acsdance.uk
       - key: PASSWORD_RESET_URL
-        value: https://booking.acsdance.uk/reset-password
+        value: https://portal.acsdance.uk/reset-password
       - key: JWT_SECRET
         sync: false
       - key: POSTGRES_HOST
