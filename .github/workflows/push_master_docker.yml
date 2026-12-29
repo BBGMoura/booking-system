@@ -1,4 +1,4 @@
-name: Push to Master CI/CD flow for booking-system
+name: Build and deploy
 
 on:
   push:
@@ -8,8 +8,8 @@ env:
   IMAGE: brunamoura/booking-system-image
 
 jobs:
-  build_push_deploy_dev:
-
+  build:
+    name: Build
     runs-on: ubuntu-latest
 
     steps:
@@ -36,10 +36,25 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
+  dev:
+    name: Deploy to dev
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
       # imgURL pins the deploy to this exact commit rather than whatever `dev` points to by then.
-      - name: Deploy to dev
+      - name: Call the dev deploy hook
         env:
           RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND_DEV }}
         run: |
           curl --fail --silent --show-error --request POST \
             "${RENDER_DEPLOY_HOOK}&imgURL=docker.io%2F${IMAGE//\//%2F}%3A${GITHUB_SHA}"
+
+  # Waits for Bruna's approval in the `production` environment, then deploys this run's commit.
+  production:
+    name: Deploy to production
+    needs: dev
+    uses: ./.github/workflows/promote_to_production.yml
+    with:
+      sha: ${{ github.sha }}
+    secrets: inherit
