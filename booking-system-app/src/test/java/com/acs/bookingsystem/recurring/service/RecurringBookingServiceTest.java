@@ -536,7 +536,8 @@ class RecurringBookingServiceTest {
   void rejectsASixthDateForAnAdminToo() {
     givenFloorFee();
 
-    assertThatThrownBy(() -> service.create(weekly(6), admin))
+    RecurringBookingRequest sixWeeks = weekly(6);
+    assertThatThrownBy(() -> service.create(sixWeeks, admin))
         .isInstanceOf(RequestException.class)
         .hasMessageContaining("up to 5 dates");
   }
@@ -557,8 +558,8 @@ class RecurringBookingServiceTest {
   void rejectsARecurringClosedLongerThanAYear() {
     when(bookingService.resolveFloorFee(any(), eq(false), any(), any())).thenReturn(null);
 
-    assertThatThrownBy(
-            () -> service.create(closedDailyUntil(LocalDate.of(2028, Month.MARCH, 7)), admin))
+    RecurringBookingRequest aDayTooLong = closedDailyUntil(LocalDate.of(2028, Month.MARCH, 7));
+    assertThatThrownBy(() -> service.create(aDayTooLong, admin))
         .isInstanceOf(RequestException.class)
         .hasMessage("Closed can repeat for up to a year. The last date can be Mon 6 Mar 2028.");
     verify(bookingValidator, never()).validate(any());
