@@ -18,6 +18,7 @@ import com.acs.bookingsystem.user.response.UserStatusResponse;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -33,6 +34,9 @@ public class UserService {
   private final BookingService bookingService;
   private final EmailService emailService;
   private final InvoiceService invoiceService;
+
+  @Value("${registration.url}")
+  private String registrationUrl;
 
   @PreAuthorize("hasRole('ROLE_ADMIN')")
   public User getUserByUid(UUID uid) {
@@ -76,7 +80,7 @@ public class UserService {
     User user =
         userRepository.save(User.builder().email(request.email()).role(request.role()).build());
 
-    emailService.sendInvitationEmail(request.email());
+    emailService.sendInvitationEmail(request.email(), registrationUrl);
 
     return InviteResponse.builder()
         .uid(user.getUid())

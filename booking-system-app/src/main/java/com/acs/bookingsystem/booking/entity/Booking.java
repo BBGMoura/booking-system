@@ -3,6 +3,7 @@ package com.acs.bookingsystem.booking.entity;
 import com.acs.bookingsystem.booking.enums.Room;
 import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
+import com.acs.bookingsystem.recurring.entity.RecurringBooking;
 import com.acs.bookingsystem.user.entity.User;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -46,6 +47,11 @@ public class Booking {
   @ManyToOne
   @JoinColumn(referencedColumnName = "id")
   private DanceClass danceClass;
+
+  // Null for a booking that isn't part of a recurring booking.
+  @ManyToOne
+  @JoinColumn(referencedColumnName = "id")
+  private RecurringBooking recurringBooking;
 
   private boolean shareable;
 

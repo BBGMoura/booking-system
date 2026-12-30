@@ -438,4 +438,18 @@ class BookingControllerIT extends BaseIntegrationTest {
     OffsetDateTime from = OffsetDateTime.of(2032, 5, 10, 10, 3, 0, 0, ZoneOffset.UTC);
     assertValidateMatchesCreate(from, from.plusHours(1), false, "BOOKING_TIME_INVALID");
   }
+
+  @Test
+  void givenSummerBookingAtOpeningTime_whenSentWithTheLocalOffset_thenItIsBooked()
+      throws Exception {
+    OffsetDateTime opening = OffsetDateTime.parse("2032-06-07T09:00:00+01:00");
+    assertValidateMatchesCreate(opening, opening.plusHours(1), false, null);
+  }
+
+  @Test
+  void givenSummerBookingAfterClosingTime_whenSentWithTheLocalOffset_thenTimeInvalid()
+      throws Exception {
+    OffsetDateTime closing = OffsetDateTime.parse("2032-06-07T19:00:00+01:00");
+    assertValidateMatchesCreate(closing, closing.plusHours(1), false, "BOOKING_TIME_INVALID");
+  }
 }

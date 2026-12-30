@@ -62,7 +62,7 @@ Resend example:
 EMAIL_ADDRESS=bookings@acsdance.uk
 EMAIL_PASSWORD=<Resend API key with sending access only>
 EMAIL_SMTP_SERVER=smtp.resend.com
-EMAIL_SMTP_PORT=465
+EMAIL_SMTP_PORT=2465
 EMAIL_SMTP_TRANSPORT_STRATEGY=SMTPS
 EMAIL_SMTP_USERNAME=resend
 EMAIL_REPLY_TO=<the ACS mailbox>
@@ -101,9 +101,9 @@ Which setting lives in a file, in Render or in GitHub, for each environment: see
 - **Dev:** merging to `master` deploys the backend to dev automatically. `push_master_docker.yml`
   builds the image, pushes it tagged with the commit SHA and `dev`, and calls the dev Render deploy
   hook (`RENDER_DEPLOY_HOOK_BACKEND_DEV`).
-- **Production:** run the **Promote to production** workflow (Actions tab). It deploys the commit
-  that is on dev, or the SHA you enter, after approval in the `production` GitHub environment. Use
-  an older SHA to roll back. The UI has the same workflow in the booking-ui repo.
+- **Production:** the same run then waits at **Deploy to production**. Approve it (**Review
+  deployments**) to deploy that commit. To roll back, run the **Promote to production** workflow with
+  an older SHA. The UI works the same way in the booking-ui repo.
 - **Health check:** `/actuator/health` returns `{"status":"UP"}` without signing in. It is the only
   Actuator endpoint exposed.
 

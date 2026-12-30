@@ -14,5 +14,19 @@ public record BookingSummary(
     boolean shareable,
     OffsetDateTime bookedFrom,
     OffsetDateTime bookedTo,
-    boolean forStudio)
-    implements BookingView {}
+    boolean forStudio,
+    String recurringBookingName)
+    implements BookingView {
+
+  public BookingSummary(
+      UUID uid,
+      Room room,
+      ClassType classType,
+      BookingStatusType status,
+      boolean shareable,
+      OffsetDateTime bookedFrom,
+      OffsetDateTime bookedTo,
+      boolean forStudio) {
+    this(uid, room, classType, status, shareable, bookedFrom, bookedTo, forStudio, null);
+  }
+}

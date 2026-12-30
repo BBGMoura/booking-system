@@ -19,9 +19,11 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: ALLOWED_ORIGINS
-        value: https://booking.acsdance.uk
+        value: https://portal.acsdance.uk
       - key: PASSWORD_RESET_URL
-        value: https://booking.acsdance.uk/reset-password
+        value: https://portal.acsdance.uk/reset-password
+      - key: REGISTRATION_URL
+        value: https://portal.acsdance.uk/register
       - key: JWT_SECRET
         sync: false
       - key: POSTGRES_HOST
@@ -40,8 +42,9 @@ services:
         sync: false
       - key: EMAIL_SMTP_SERVER
         value: smtp.resend.com
+      # Not 465: Render's free plan blocks outbound 25, 465 and 587. Resend also listens on 2465.
       - key: EMAIL_SMTP_PORT
-        value: "465"
+        value: "2465"
       - key: EMAIL_SMTP_TRANSPORT_STRATEGY
         value: SMTPS
       - key: EMAIL_SMTP_USERNAME

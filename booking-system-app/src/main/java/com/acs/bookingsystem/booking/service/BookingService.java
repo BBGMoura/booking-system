@@ -18,6 +18,7 @@ import com.acs.bookingsystem.danceclass.entity.DanceClass;
 import com.acs.bookingsystem.danceclass.enums.ClassType;
 import com.acs.bookingsystem.danceclass.service.DanceClassService;
 import com.acs.bookingsystem.payment.PriceCalculator;
+import com.acs.bookingsystem.recurring.entity.RecurringBooking;
 import com.acs.bookingsystem.settings.service.StudioSettingsService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.enums.Role;
@@ -97,27 +98,6 @@ public class BookingService {
         BookingSpecifications.forUserUid(userUid), page, size, status, dateFrom, dateTo, order);
   }
 
-  private Page<BookingWithStatus> findFiltered(
-      Specification<Booking> userSpec,
-      int page,
-      int size,
-      BookingStatusType status,
-      OffsetDateTime dateFrom,
-      OffsetDateTime dateTo,
-      Sort.Direction order) {
-    Sort.Direction direction = order != null ? order : Sort.Direction.DESC;
-    Pageable pageable = PageRequest.of(page, size, Sort.by(direction, "bookedFrom"));
-
-    Specification<Booking> spec =
-        Specification.where(userSpec)
-            .and(BookingSpecifications.hasLatestStatus(status))
-            .and(BookingSpecifications.inRange(dateFrom, dateTo));
-
-    return bookingRepository
-        .findAll(spec, pageable)
-        .map(b -> new BookingWithStatus(b, bookingStatusService.resolveStatus(b)));
-  }
-
   public List<BookingWithStatus> getBookingsByRoomAndDates(
       Room room, OffsetDateTime dateFrom, OffsetDateTime dateTo) {
     return bookingRepository
@@ -153,17 +133,18 @@ public class BookingService {
     return create(bookingRequest, bookedFor, createdBy);
   }
 
-  // Both public overloads call this rather than each other: a call through `this` skips the
-  // transactional proxy, so only the outer method's @Transactional would apply.
-  private BookingWithStatus create(BookingRequest bookingRequest, User bookedFor, User createdBy) {
-    log.info("Creating booking made by user with uid {}", createdBy.getUid());
-
-    DanceClass floorFee = resolveFloorFee(bookingRequest, bookedFor, createdBy);
-
-    advisoryLockRepository.acquireRoomLock(bookingRequest.room());
-
-    validateOrThrow(bookingRequest);
-
+  /**
+   * Builds, prices and saves one booking with its BOOKED status. The caller has already taken the
+   * room lock and validated the request.
+   *
+   * @param recurringBooking the series this booking belongs to, or null for a single booking.
+   */
+  public Booking saveBooking(
+      BookingRequest bookingRequest,
+      DanceClass floorFee,
+      User bookedFor,
+      User createdBy,
+      RecurringBooking recurringBooking) {
     boolean studioUse = bookingRequest.classType().isStudioUse();
     BigDecimal totalCost =
         studioUse
@@ -180,23 +161,19 @@ public class BookingService {
                 .room(bookingRequest.room())
                 .danceClass(floorFee)
                 .shareable(bookingRequest.isShareable())
+                .recurringBooking(recurringBooking)
                 .bookedFrom(bookingRequest.dateFrom())
                 .bookedTo(bookingRequest.dateTo())
                 .totalPrice(totalCost)
                 .build());
 
     bookingStatusService.save(booking, createdBy, BookingStatusType.BOOKED);
-    log.info("Created booking {}", booking.getUid());
-    return new BookingWithStatus(booking, BookingStatusType.BOOKED);
+    return booking;
   }
 
-  private DanceClass resolveFloorFee(BookingRequest request, User user) {
-    return resolveFloorFee(request, user, user);
-  }
-
-  /** Returns the floor fee that prices a room hire booking, or null for studio use. */
-  private DanceClass resolveFloorFee(BookingRequest request, User bookedFor, User createdBy) {
-    ClassType type = request.classType();
+  /** Returns the floor fee that prices room hire of this type, or null for studio use. */
+  public DanceClass resolveFloorFee(
+      ClassType type, boolean shareable, User bookedFor, User createdBy) {
     if (type == ClassType.GROUP) {
       throw new RequestException(
           "Group classes are booked through timetables.", ErrorCode.INVALID_BOOKING_REQUEST);
@@ -206,7 +183,7 @@ public class BookingService {
         throw new AuthorizationException(
             "Only admins can book the studio as Closed.", ErrorCode.INVALID_BOOKING_REQUEST);
       }
-      if (request.isShareable()) {
+      if (shareable) {
         throw new RequestException("Closed can't be shared.", ErrorCode.INVALID_BOOKING_REQUEST);
       }
       return null;
@@ -235,6 +212,61 @@ public class BookingService {
     return cancel(booking, admin);
   }
 
+  @Transactional
+  public void cancelAllBookingsByUserId(Long userId, User cancelledBy) {
+    log.debug("Cancelling all bookings for user {}", userId);
+    List<Booking> activeBookings = bookingRepository.findActiveBookingsByUserId(userId);
+    activeBookings.forEach(
+        b -> bookingStatusService.save(b, cancelledBy, BookingStatusType.CANCELLED));
+    log.debug("Cancelled {} bookings for user {}", activeBookings.size(), userId);
+  }
+
+  private Page<BookingWithStatus> findFiltered(
+      Specification<Booking> userSpec,
+      int page,
+      int size,
+      BookingStatusType status,
+      OffsetDateTime dateFrom,
+      OffsetDateTime dateTo,
+      Sort.Direction order) {
+    Sort.Direction direction = order != null ? order : Sort.Direction.DESC;
+    Pageable pageable = PageRequest.of(page, size, Sort.by(direction, "bookedFrom"));
+
+    Specification<Booking> spec =
+        Specification.where(userSpec)
+            .and(BookingSpecifications.hasLatestStatus(status))
+            .and(BookingSpecifications.inRange(dateFrom, dateTo));
+
+    return bookingRepository
+        .findAll(spec, pageable)
+        .map(b -> new BookingWithStatus(b, bookingStatusService.resolveStatus(b)));
+  }
+
+  // Both public overloads call this rather than each other: a call through `this` skips the
+  // transactional proxy, so only the outer method's @Transactional would apply.
+  private BookingWithStatus create(BookingRequest bookingRequest, User bookedFor, User createdBy) {
+    log.info("Creating booking made by user with uid {}", createdBy.getUid());
+
+    DanceClass floorFee = resolveFloorFee(bookingRequest, bookedFor, createdBy);
+
+    advisoryLockRepository.acquireRoomLock(bookingRequest.room());
+
+    validateOrThrow(bookingRequest);
+
+    Booking booking = saveBooking(bookingRequest, floorFee, bookedFor, createdBy, null);
+    log.info("Created booking {}", booking.getUid());
+    return new BookingWithStatus(booking, BookingStatusType.BOOKED);
+  }
+
+  private DanceClass resolveFloorFee(BookingRequest request, User user) {
+    return resolveFloorFee(request, user, user);
+  }
+
+  /** Returns the floor fee that prices a room hire booking, or null for studio use. */
+  private DanceClass resolveFloorFee(BookingRequest request, User bookedFor, User createdBy) {
+    return resolveFloorFee(request.classType(), request.isShareable(), bookedFor, createdBy);
+  }
+
   private boolean cancel(Booking booking, User cancelledBy) {
     // A second CANCELLED row would give invoicing a later cancellation time to read, which could
     // turn a free cancellation into a late one. The caller has locked the booking's row, so a
@@ -253,15 +285,6 @@ public class BookingService {
         booking.getBookedFrom().toInstant(),
         cancelledAt,
         settingsService.getSettings().getCancellationWindowHours());
-  }
-
-  @Transactional
-  public void cancelAllBookingsByUserId(Long userId, User cancelledBy) {
-    log.debug("Cancelling all bookings for user {}", userId);
-    List<Booking> activeBookings = bookingRepository.findActiveBookingsByUserId(userId);
-    activeBookings.forEach(
-        b -> bookingStatusService.save(b, cancelledBy, BookingStatusType.CANCELLED));
-    log.debug("Cancelled {} bookings for user {}", activeBookings.size(), userId);
   }
 
   private void validateOrThrow(BookingRequest bookingRequest) {

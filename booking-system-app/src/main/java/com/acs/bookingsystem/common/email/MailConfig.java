@@ -11,6 +11,10 @@ import org.springframework.context.annotation.Configuration;
 @AllArgsConstructor
 public class MailConfig {
 
+  // Emails are sent while the user's request waits, so an unreachable server must fail quickly
+  // instead of holding the page for the library's 60-second default.
+  private static final int TIMEOUT_MILLIS = 10_000;
+
   private final EmailProperties emailProperties;
 
   @Bean
@@ -27,6 +31,7 @@ public class MailConfig {
             emailProperties.getSender().getPassword())
         .withTransportStrategy(
             TransportStrategy.valueOf(emailProperties.getSmtp().getTransportStrategy()))
+        .withSessionTimeout(TIMEOUT_MILLIS)
         .buildMailer();
   }
 }

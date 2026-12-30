@@ -16,6 +16,9 @@ allowed:
 password-reset:
   url: ${PASSWORD_RESET_URL:http://localhost:3000/reset-password}
 
+registration:
+  url: ${REGISTRATION_URL:http://localhost:3000/register}
+
 # Mailpit accepts any sender and password and speaks plain SMTP. The sender still has to pass
 # Simple Java Mail's address check, which rejects a domain with no dot (such as bookings@localhost).
 email:

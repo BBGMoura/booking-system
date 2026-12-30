@@ -7,8 +7,8 @@ is listed in [CONFIG.md](CONFIG.md).
 
 | | Dev | Production |
 | --- | --- | --- |
-| Backend | Merging to `master` runs `push_master_docker.yml`: build, push the image tagged with the commit SHA and `dev`, then call `RENDER_DEPLOY_HOOK_BACKEND_DEV` with that SHA | Run **Promote to production** |
-| UI | Render deploys every push to `main` itself | Run **Promote to production** in booking-ui |
+| Backend | Merging to `master` runs `push_master_docker.yml`: build, push the image tagged with the commit SHA and `dev`, then call `RENDER_DEPLOY_HOOK_BACKEND_DEV` with that SHA | Approve **Deploy to production** in the same run |
+| UI | Render deploys every push to `main` itself | Approve **Deploy to production** in the `CI` run for that merge in booking-ui |
 | Render workspace | Booking Portal Dev | Booking Portal Prod API, Booking Portal Prod UI |
 | Blueprint | `render.yaml` (both repos) | `render.prod-api.yaml` (booking-system), `render.prod-ui.yaml` (booking-ui) |
 
@@ -17,20 +17,25 @@ and is not part of any Blueprint.
 
 ## Promote to production
 
-1. In GitHub, open **Actions → Promote to production** in the repo you are promoting and click
-   **Run workflow**.
-2. Leave **sha** empty to promote what is currently on dev, or paste a full 40-character commit SHA.
-3. Approve the run when GitHub asks (the `production` environment needs a reviewer).
+1. Check the change on dev.
+2. In GitHub, open **Actions** in the repo you are promoting and open the newest run for `master`
+   (**Build and deploy**) or `main` (**CI** in booking-ui). It is waiting at **Deploy to production**.
+3. Click **Review deployments**, tick `production` and approve.
 4. The backend workflow re-tags that image as `prod` and calls `RENDER_DEPLOY_HOOK_BACKEND_PROD`.
    The UI workflow calls `RENDER_DEPLOY_HOOK_UI_PROD` for that commit.
 5. Run the checks below.
+
+Always approve the newest run: it includes every earlier merge. Approving an older run after a newer
+one puts production back to the older version. Runs you don't approve can be ignored; GitHub cancels
+them after 30 days.
 
 If the backend and UI changes depend on each other, promote the backend first.
 
 ## Roll back
 
-Run **Promote to production** again with the SHA of the last good deploy. Find it in the earlier
-runs of the workflow (the run summary shows the SHA) or in the commit history. Backend images are
+Run **Actions → Promote to production → Run workflow** with the full 40-character SHA of the last
+good deploy, and approve it. Find the SHA in earlier runs (the run summary shows it) or in the commit
+history. Backend images are
 kept on Docker Hub under every SHA tag, so any previous commit can be redeployed.
 
 Flyway migrations are not undone by a rollback. If the bad release added a migration, check that the
@@ -66,11 +71,11 @@ Replace the hosts with the dev ones when checking dev.
 
 - `https://api.acsdance.uk/actuator/health` returns `{"status":"UP"}`. Render's health check uses
   the same path.
-- `https://booking.acsdance.uk` loads and shows the sign-in page.
+- `https://portal.acsdance.uk` loads and shows the sign-in page.
 - Sign in as an Admin and as a User.
 - Open the bookings calendar and check bookings load.
 - Create a booking, then cancel it.
-- Request a password reset and check the email arrives, with a link to `https://booking.acsdance.uk/reset-password`.
+- Request a password reset and check the email arrives, with a link to `https://portal.acsdance.uk/reset-password`.
 - Check the browser console has no CORS errors.
 - Check the Render logs for errors after start-up.
 
