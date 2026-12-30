@@ -27,6 +27,8 @@ class RecurringBookingPlanner {
 
   private static final DateTimeFormatter DAY_FORMAT =
       DateTimeFormatter.ofPattern("EEE d MMM", Locale.UK);
+  private static final DateTimeFormatter DAY_AND_YEAR_FORMAT =
+      DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK);
 
   private final BookingService bookingService;
   private final BookingValidator bookingValidator;
@@ -62,7 +64,19 @@ class RecurringBookingPlanner {
       throw invalid("The end date must be after the start date.");
     }
 
-    int maxDates = settingsService.getSettings().getRecurringMaxDates();
+    boolean studioUse = request.classType().isStudioUse();
+    LocalDate lastStudioDate = request.startDate().plusYears(1);
+    if (studioUse && request.endDate().isAfter(lastStudioDate)) {
+      throw invalid(
+          "Closed can repeat for up to a year. The last date can be "
+              + DAY_AND_YEAR_FORMAT.format(lastStudioDate)
+              + ".");
+    }
+
+    // The limit in Settings stops one person taking too many slots. Closed is the studio's own, and
+    // the year above is enough to stop a mistyped end date from making thousands of bookings.
+    int maxDates =
+        studioUse ? Integer.MAX_VALUE : settingsService.getSettings().getRecurringMaxDates();
     List<SeriesDate> dates =
         recurringDates.dates(request.frequency(), request.startDate(), request.endDate(), maxDates);
     List<LocalDate> openDates =
@@ -100,7 +114,7 @@ class RecurringBookingPlanner {
     if (!excluded.contains(first) && firstStart.isBefore(OffsetDateTime.now(clock))) {
       throw invalid("The first date has already started.");
     }
-    return new RecurringPlan(dates, excluded, floorFee, request.classType().isStudioUse());
+    return new RecurringPlan(dates, excluded, floorFee, studioUse);
   }
 
   /** The single booking this request makes on one of its dates. */
