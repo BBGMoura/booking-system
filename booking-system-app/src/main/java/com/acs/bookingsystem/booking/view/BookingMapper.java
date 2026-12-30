@@ -32,6 +32,7 @@ public class BookingMapper {
         booking.getBookedTo(),
         booking.getTotalPrice(),
         booking.isForStudio(),
+        recurringBookingName(booking),
         cancelFreeUntil(booking, cancellationWindowHours));
   }
 
@@ -54,6 +55,11 @@ public class BookingMapper {
         booking.isShareable(),
         booking.getBookedFrom(),
         booking.getBookedTo(),
-        booking.isForStudio());
+        booking.isForStudio(),
+        recurringBookingName(booking));
+  }
+
+  private static String recurringBookingName(Booking booking) {
+    return booking.getRecurringBooking() == null ? null : booking.getRecurringBooking().getName();
   }
 }

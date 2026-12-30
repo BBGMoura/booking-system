@@ -12,17 +12,27 @@ import org.springframework.stereotype.Component;
 @Component
 public class BookingValidator {
 
+  private final BookingTimeValidator timeValidator;
   private final List<BookingValidatorRule> rules;
 
   public BookingValidator(
       ScheduleProperties scheduleProperties,
       BookingRepository bookingRepository,
       StudioSettingsService settingsService) {
+    this.timeValidator = new BookingTimeValidator(scheduleProperties);
     this.rules =
         List.of(
-            new BookingTimeValidator(scheduleProperties),
+            timeValidator,
             new NonShareableConflictValidator(bookingRepository),
             new ShareabilityLimitValidator(bookingRepository, settingsService));
+  }
+
+  /**
+   * Only the time rules. A recurring booking's times are the same on every date, so they are
+   * checked once rather than once per date.
+   */
+  public Optional<ValidationFailure> validateTimes(BookingRequest request) {
+    return timeValidator.validate(request);
   }
 
   public Optional<ValidationFailure> validate(BookingRequest request) {
