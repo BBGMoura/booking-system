@@ -96,31 +96,31 @@ public class RecurringBookingService {
       checkActiveLimit(user);
     }
 
-    List<PreviewDate> dates = new ArrayList<>();
-    BigDecimal total = BigDecimal.ZERO;
-    int bookableCount = 0;
-    for (SeriesDate seriesDate : plan.dates()) {
-      LocalDate date = seriesDate.date();
-      if (seriesDate.closed()) {
-        dates.add(new PreviewDate(date, DateState.CLOSED, null, null, null));
-      } else if (plan.excluded().contains(date)) {
-        dates.add(new PreviewDate(date, DateState.EXCLUDED, null, null, null));
-      } else {
-        BookingRequest single = singleRequest(request, date);
-        Optional<ValidationFailure> failure = bookingValidator.validate(single);
-        if (failure.isPresent()) {
-          dates.add(
-              new PreviewDate(
-                  date, DateState.TAKEN, null, failure.get().message(), failure.get().code()));
-        } else {
-          BigDecimal price = price(single, plan);
-          dates.add(new PreviewDate(date, DateState.FREE, price, null, null));
-          total = total.add(price);
-          bookableCount++;
-        }
-      }
+    List<PreviewDate> dates =
+        plan.dates().stream().map(seriesDate -> previewDate(request, plan, seriesDate)).toList();
+    List<BigDecimal> prices =
+        dates.stream()
+            .filter(date -> date.state() == DateState.FREE)
+            .map(PreviewDate::price)
+            .toList();
+    BigDecimal total = prices.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+    return new RecurringBookingPreview(dates, prices.size(), total);
+  }
+
+  private PreviewDate previewDate(
+      RecurringBookingRequest request, Plan plan, SeriesDate seriesDate) {
+    LocalDate date = seriesDate.date();
+    if (seriesDate.closed()) {
+      return PreviewDate.closed(date);
     }
-    return new RecurringBookingPreview(dates, bookableCount, total);
+    if (plan.excluded().contains(date)) {
+      return PreviewDate.excluded(date);
+    }
+    BookingRequest single = singleRequest(request, date);
+    return bookingValidator
+        .validate(single)
+        .map(failure -> PreviewDate.taken(date, failure))
+        .orElseGet(() -> PreviewDate.free(date, price(single, plan)));
   }
 
   /**
