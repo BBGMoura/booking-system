@@ -16,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.Month;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -41,6 +42,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -64,6 +66,7 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
   @Autowired private JdbcTemplate jdbc;
 
   // Each test uses its own year, after the years RecurringBookingIT uses, so rooms never overlap.
+  // From 2053 on, leave ASTAIRE empty: the rule-breaking test checks that nothing was booked there.
   private static LocalDate firstSaturdayOf(int year) {
     return LocalDate.of(year, Month.JANUARY, 1)
         .with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY));
@@ -412,6 +415,129 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
         .isEqualTo(1);
   }
 
+  private static String single(
+      Room room, LocalDate date, String startTime, String endTime, boolean shareable) {
+    return String.format(
+        "{\"room\":\"%s\",\"classType\":\"PRIVATE\",\"isShareable\":%s,"
+            + "\"dateFrom\":\"%s\",\"dateTo\":\"%s\"}",
+        room,
+        shareable,
+        date.atTime(LocalTime.parse(startTime)).atZone(LONDON).toOffsetDateTime(),
+        date.atTime(LocalTime.parse(endTime)).atZone(LONDON).toOffsetDateTime());
+  }
+
+  private HttpStatusCode bookSingle(String token, String body) {
+    return send(HttpMethod.POST, "/api/v1/bookings", token, body).getStatusCode();
+  }
+
+  @Test
+  @DisplayName("Cancelling one date frees only that date")
+  void cancellingOneDateFreesOnlyThatDate() throws Exception {
+    ensureActivePrivateRate();
+    LocalDate first = firstSaturdayOf(2055);
+    String owner = token(Role.ROLE_USER);
+    String other = token(Role.ROLE_USER);
+    JsonNode created = json(send(HttpMethod.POST, BASE, owner, weekly(Room.ALEX_MOORE, first, 2)));
+    String firstBooking =
+        "/api/v1/bookings/" + created.get("booked").get(0).get("bookingUid").asText();
+
+    assertThat(send(HttpMethod.DELETE, firstBooking, other, null).getStatusCode())
+        .isEqualTo(HttpStatus.NOT_FOUND);
+    assertThat(send(HttpMethod.DELETE, firstBooking, owner, null).getStatusCode())
+        .isEqualTo(HttpStatus.OK);
+
+    assertThat(bookSingle(other, single(Room.ALEX_MOORE, first, "10:00", "11:00", false)))
+        .isEqualTo(HttpStatus.CREATED);
+    assertThat(
+            bookSingle(other, single(Room.ALEX_MOORE, first.plusWeeks(1), "10:00", "11:00", false)))
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  @Test
+  @DisplayName("A shared series skips a date that is already full")
+  void sharedSeriesSkipsAFullDate() throws Exception {
+    ensureActivePrivateRate();
+    LocalDate first = firstSaturdayOf(2057);
+    LocalDate full = first.plusWeeks(1);
+    for (int i = 0; i < 3; i++) {
+      assertThat(
+              bookSingle(token(Role.ROLE_USER), single(Room.BUSSELL, full, "10:00", "11:00", true)))
+          .isEqualTo(HttpStatus.CREATED);
+    }
+    String request =
+        body(
+            "Shared",
+            Room.BUSSELL,
+            "PRIVATE",
+            true,
+            "WEEKLY",
+            first,
+            first.plusWeeks(2),
+            "10:00",
+            "11:00",
+            "null");
+
+    ResponseEntity<String> response = send(HttpMethod.POST, BASE, token(Role.ROLE_USER), request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    JsonNode created = json(response);
+    assertThat(created.get("booked").findValuesAsText("date"))
+        .containsExactly(first.toString(), first.plusWeeks(2).toString());
+    assertThat(created.get("skipped")).hasSize(1);
+    assertThat(created.get("skipped").get(0).get("date").asText()).isEqualTo(full.toString());
+    assertThat(created.get("skipped").get(0).get("code").asText())
+        .isEqualTo("BOOKING_SHAREABLE_LIMIT");
+  }
+
+  @Test
+  @DisplayName("A series can start on 29 February")
+  void seriesCanStartOn29February() throws Exception {
+    ensureActivePrivateRate();
+    LocalDate leapDay = LocalDate.of(2056, Month.FEBRUARY, 29);
+
+    JsonNode created =
+        json(
+            send(
+                HttpMethod.POST, BASE, token(Role.ROLE_USER), weekly(Room.ALEX_MOORE, leapDay, 2)));
+
+    assertThat(created.get("booked").findValuesAsText("date"))
+        .containsExactly("2056-02-29", "2056-03-07");
+  }
+
+  @Test
+  @DisplayName("Summer opening hours are the studio's local time")
+  void summerOpeningHoursAreTheStudiosLocalTime() {
+    ensureActivePrivateRate();
+    LocalDate monday =
+        LocalDate.of(2058, Month.JUNE, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY));
+    String token = token(Role.ROLE_USER);
+
+    assertThat(bookSingle(token, single(Room.ALEX_MOORE, monday, "09:00", "10:00", false)))
+        .isEqualTo(HttpStatus.CREATED);
+    assertThat(bookSingle(token, single(Room.ALEX_MOORE, monday, "19:00", "20:00", false)))
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+    assertThat(createSummerSeries(token, monday, "09:00", "10:00")).isEqualTo(HttpStatus.CREATED);
+    assertThat(createSummerSeries(token, monday, "19:00", "20:00"))
+        .isEqualTo(HttpStatus.BAD_REQUEST);
+  }
+
+  private HttpStatusCode createSummerSeries(
+      String token, LocalDate start, String startTime, String endTime) {
+    String request =
+        body(
+            "Summer",
+            Room.FOSSE,
+            "PRIVATE",
+            false,
+            "WEEKLY",
+            start,
+            start.plusWeeks(1),
+            startTime,
+            endTime,
+            "null");
+    return send(HttpMethod.POST, BASE, token, request).getStatusCode();
+  }
+
   static Stream<Arguments> ruleBreakingRequests() {
     LocalDate first = firstSaturdayOf(2053);
     LocalDate monday = first.plusDays(2);
@@ -527,6 +653,23 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
             400,
             "INVALID_RECURRING_BOOKING_REQUEST",
             DAY.format(first.plusDays(1)) + " is not one of the dates in this recurring booking."),
+        Arguments.of(
+            "an excluded date is empty",
+            Role.ROLE_USER,
+            body(
+                bad,
+                Room.ASTAIRE,
+                "PRIVATE",
+                false,
+                "WEEKLY",
+                first,
+                first.plusWeeks(2),
+                "10:00",
+                "11:00",
+                "[null]"),
+            400,
+            "VALIDATION_ERROR",
+            null),
         Arguments.of(
             "it starts before opening (08:00)",
             Role.ROLE_USER,

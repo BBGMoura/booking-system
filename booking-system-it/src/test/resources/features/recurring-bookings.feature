@@ -84,6 +84,31 @@ Feature: Recurring bookings
     And in UTC they start at 10:00 before the change and 09:00 after it
     # RecurringBookingScenariosIT.timeStaysTheSameAcrossTheClockChange
 
+  Scenario: Summer opening hours are the studio's local time
+    Given the studio opens 09:00–19:00 on weekdays
+    When I book a Monday in June at 09:00, as a single booking and as a recurring booking
+    Then both are booked
+    And both are refused at 19:00, when the studio has closed
+    # RecurringBookingScenariosIT.summerOpeningHoursAreTheStudiosLocalTime
+
+  Scenario: A series can start on 29 February
+    When I create a weekly series from 29 February to 7 March
+    Then both dates are booked
+    # RecurringBookingScenariosIT.seriesCanStartOn29February
+
+  Scenario: A shared series skips a date that is already full
+    Given 3 people already share the room on the second Saturday
+    When I create a shared weekly series on 3 Saturdays
+    Then the second Saturday is skipped (BOOKING_SHAREABLE_LIMIT) and the other 2 are booked
+    # RecurringBookingScenariosIT.sharedSeriesSkipsAFullDate
+
+  Scenario: Cancelling one date frees only that date
+    Given I have a recurring booking on 2 Saturdays
+    When someone else tries to cancel the first date, they get 404
+    And I cancel the first date
+    Then someone else can book the first Saturday, but not the second
+    # RecurringBookingScenariosIT.cancellingOneDateFreesOnlyThatDate
+
   Scenario: Two people booking the same room and dates at once never double book
     When two people create the same series in the same room at the same moment
     Then one gets 201 and the other gets 400 because nothing is left
@@ -151,6 +176,7 @@ Feature: Recurring bookings
       | there are 6 daily dates                      | 400    | INVALID_RECURRING_BOOKING_REQUEST | A recurring booking can have up to 5 dates. The last one can be <day>.  |
       | the daily end date is 20 years away          | 400    | INVALID_RECURRING_BOOKING_REQUEST |                                                                         |
       | an excluded date isn't one of the dates      | 400    | INVALID_RECURRING_BOOKING_REQUEST | <day> is not one of the dates in this recurring booking.                |
+      | an excluded date is empty                    | 400    | VALIDATION_ERROR                  |                                                                         |
       | it starts before opening (08:00)             | 400    | BOOKING_TIME_INVALID              | Booking time is not within opening hours.                               |
       | the end time is before the start time        | 400    | BOOKING_TIME_INVALID              |                                                                         |
       | it's a Group class                           | 400    | INVALID_BOOKING_REQUEST           | Group classes are booked through timetables.                            |
