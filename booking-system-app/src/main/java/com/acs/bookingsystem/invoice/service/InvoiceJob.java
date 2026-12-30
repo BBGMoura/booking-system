@@ -19,7 +19,8 @@ public class InvoiceJob {
   private final Clock clock;
 
   // Runs every day because the billing day is a setting that can change without a restart.
-  @Scheduled(cron = "0 0 2 * * *", zone = "Europe/London")
+  // It's in the morning because each invoice is emailed as it's made.
+  @Scheduled(cron = "0 0 9 * * *", zone = "Europe/London")
   public void run() {
     LocalDate today = LocalDate.now(clock.withZone(StudioTime.ZONE));
     if (today.getDayOfMonth() != settingsService.getSettings().getBillingDay()) {
