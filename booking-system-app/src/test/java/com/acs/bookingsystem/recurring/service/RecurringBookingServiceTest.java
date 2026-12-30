@@ -92,14 +92,16 @@ class RecurringBookingServiceTest {
   }
 
   private RecurringBookingService serviceWith(ScheduleProperties schedule) {
+    Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
     return new RecurringBookingService(
         recurringBookingRepository,
+        new RecurringBookingPlanner(
+            bookingService, bookingValidator, settingsService, schedule, clock),
         bookingService,
         bookingValidator,
         advisoryLockRepository,
         settingsService,
-        schedule,
-        Clock.fixed(NOW, ZoneOffset.UTC));
+        clock);
   }
 
   private ScheduleProperties schedule(boolean sundayOpen) {
@@ -437,7 +439,7 @@ class RecurringBookingServiceTest {
     RecurringBookingRequest request = weekly(2);
 
     assertThatThrownBy(() -> service.create(request, user))
-        .hasMessage("You already have 1 recurring bookings. Cancel one to make another.");
+        .hasMessage("You already have 1 recurring booking. Cancel one to make another.");
   }
 
   @Test
