@@ -49,10 +49,36 @@ public interface BookingRepository
   Optional<Booking> findByUidAndBookedForIdForUpdate(
       @Param("uid") UUID uid, @Param("userId") Long userId);
 
+  // A booking in progress is not upcoming: the person is using the room, so it still counts.
   @Query(
       "SELECT b FROM Booking b "
           + "WHERE b.bookedFor.id = :userId "
-          + "AND b.bookedTo > CURRENT_TIMESTAMP "
+          + "AND b.bookedFrom > CURRENT_TIMESTAMP "
           + "AND (SELECT bs.status FROM BookingStatus bs WHERE bs.booking = b ORDER BY bs.createdOn DESC LIMIT 1) = 'BOOKED'")
-  List<Booking> findActiveBookingsByUserId(@Param("userId") Long userId);
+  List<Booking> findUpcomingBookingsByUserId(@Param("userId") Long userId);
+
+  // Invoicing reads the status itself so it can tell when a cancellation happened. A booking
+  // already on an invoice is skipped, and free ones are left out because they never produce a
+  // charge. There is no lower bound, so a booking added to a period that was already invoiced is
+  // still found.
+  @Query(
+      "SELECT b FROM Booking b "
+          + "WHERE b.bookedFor.id = :userId "
+          + "AND b.bookedFrom < :to "
+          + "AND b.totalPrice > 0 "
+          + "AND NOT EXISTS (SELECT 1 FROM InvoiceCharge c WHERE c.booking = b) "
+          + "ORDER BY b.bookedFrom ASC")
+  List<Booking> findUnchargedStartingBefore(
+      @Param("userId") Long userId, @Param("to") OffsetDateTime to);
+
+  @Query(
+      "SELECT b FROM Booking b "
+          + "WHERE b.bookedFor.id = :userId "
+          + "AND b.totalPrice > 0 "
+          + "AND NOT EXISTS (SELECT 1 FROM InvoiceCharge c WHERE c.booking = b) "
+          + "ORDER BY b.bookedFrom ASC")
+  List<Booking> findUncharged(@Param("userId") Long userId);
+
+  @Query("SELECT MIN(b.bookedFrom) FROM Booking b WHERE b.bookedFor.id = :userId")
+  Optional<OffsetDateTime> findFirstBookedFrom(@Param("userId") Long userId);
 }

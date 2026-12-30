@@ -5,6 +5,7 @@ import com.acs.bookingsystem.common.email.EmailService;
 import com.acs.bookingsystem.common.exception.NotFoundException;
 import com.acs.bookingsystem.common.exception.RequestException;
 import com.acs.bookingsystem.common.exception.model.ErrorCode;
+import com.acs.bookingsystem.invoice.service.InvoiceService;
 import com.acs.bookingsystem.user.entity.User;
 import com.acs.bookingsystem.user.model.UserProfile;
 import com.acs.bookingsystem.user.repository.UserRepository;
@@ -32,6 +33,7 @@ public class UserService {
   private final UserRepository userRepository;
   private final BookingService bookingService;
   private final EmailService emailService;
+  private final InvoiceService invoiceService;
 
   @Value("${registration.url}")
   private String registrationUrl;
@@ -132,6 +134,7 @@ public class UserService {
     return userRepository.save(user);
   }
 
+  @Transactional
   public UserStatusResponse disableUser(User user) {
     return applyDisable(user, user);
   }
@@ -145,15 +148,16 @@ public class UserService {
   }
 
   @PreAuthorize("hasRole('ROLE_ADMIN')")
+  @Transactional
   public UserStatusResponse disableUser(UUID uid, User admin) {
     return applyDisable(getUserByUid(uid), admin);
   }
 
-  @Transactional
   private UserStatusResponse applyDisable(User user, User cancelledBy) {
     user.setEnabled(false);
     userRepository.save(user);
     bookingService.cancelAllBookingsByUserId(user.getId(), cancelledBy);
+    invoiceService.issueFinalInvoice(user);
     return UserStatusResponse.builder().uid(user.getUid()).enabled(false).build();
   }
 

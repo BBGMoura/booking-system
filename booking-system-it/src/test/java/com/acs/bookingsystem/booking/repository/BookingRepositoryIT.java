@@ -227,35 +227,35 @@ class BookingRepositoryIT extends BaseIntegrationTest {
     assertThat(result).isEmpty();
   }
 
-  // --- findActiveBookingsByUserId ---
+  // --- findUpcomingBookingsByUserId ---
 
   @Test
-  void findActiveBookingsByUserId_returnsUpcomingBookedBooking() {
+  void findUpcomingBookingsByUserId_returnsUpcomingBookedBooking() {
     OffsetDateTime future = OffsetDateTime.now(ZoneOffset.UTC).plusDays(1);
     Booking booking =
         saveBookingWithStatus(
             Room.ASTAIRE, false, future, future.plusHours(1), BookingStatusType.BOOKED);
 
-    List<Booking> result = bookingRepository.findActiveBookingsByUserId(user.getId());
+    List<Booking> result = bookingRepository.findUpcomingBookingsByUserId(user.getId());
 
     assertThat(result).extracting(Booking::getUid).containsExactly(booking.getUid());
   }
 
   @Test
-  void findActiveBookingsByUserId_excludesPastBookedBooking() {
+  void findUpcomingBookingsByUserId_excludesPastBookedBooking() {
     OffsetDateTime future = OffsetDateTime.now(ZoneOffset.UTC).plusDays(1);
     Booking upcoming =
         saveBookingWithStatus(
             Room.ASTAIRE, false, future, future.plusHours(1), BookingStatusType.BOOKED);
     saveBookingWithStatus(Room.BUSSELL, false, FROM, TO, BookingStatusType.BOOKED);
 
-    List<Booking> result = bookingRepository.findActiveBookingsByUserId(user.getId());
+    List<Booking> result = bookingRepository.findUpcomingBookingsByUserId(user.getId());
 
     assertThat(result).extracting(Booking::getUid).containsExactly(upcoming.getUid());
   }
 
   @Test
-  void findActiveBookingsByUserId_excludesCancelledUpcomingBooking() {
+  void findUpcomingBookingsByUserId_excludesCancelledUpcomingBooking() {
     OffsetDateTime future = OffsetDateTime.now(ZoneOffset.UTC).plusDays(1);
     Booking upcoming =
         saveBookingWithStatus(
@@ -267,7 +267,7 @@ class BookingRepositoryIT extends BaseIntegrationTest {
         future.plusDays(1).plusHours(1),
         BookingStatusType.CANCELLED);
 
-    List<Booking> result = bookingRepository.findActiveBookingsByUserId(user.getId());
+    List<Booking> result = bookingRepository.findUpcomingBookingsByUserId(user.getId());
 
     assertThat(result).extracting(Booking::getUid).containsExactly(upcoming.getUid());
   }
