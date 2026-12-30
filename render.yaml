@@ -1,5 +1,6 @@
 # Render Blueprint for the backend in the Booking Portal Dev workspace.
 # Describes the service as it exists today; secret values are set in the Render dashboard.
+# Production has its own Blueprint, render.prod-api.yaml, connected in the prod API workspace.
 # The UI service has its own Blueprint in the booking-ui repo.
 # Every variable is explained in CONFIG.md.
 services:
@@ -7,10 +8,12 @@ services:
     name: booking-system-backend
     runtime: image
     image:
-      url: docker.io/brunamoura/booking-system-image:latest
+      url: docker.io/brunamoura/booking-system-image:dev
     plan: free
     region: frankfurt
+    # Deployed by the push workflow calling the deploy hook, not by Render watching the registry.
     autoDeployTrigger: "off"
+    healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: dev
@@ -34,8 +37,9 @@ services:
         sync: false
       - key: EMAIL_SMTP_SERVER
         value: smtp.resend.com
+      # Not 465: Render's free plan blocks outbound 25, 465 and 587. Resend also listens on 2465.
       - key: EMAIL_SMTP_PORT
-        value: "465"
+        value: "2465"
       - key: EMAIL_SMTP_TRANSPORT_STRATEGY
         value: SMTPS
       - key: EMAIL_SMTP_USERNAME
@@ -44,6 +48,8 @@ services:
         sync: false
       - key: PASSWORD_RESET_URL
         sync: false
+      - key: REGISTRATION_URL
+        value: https://booking-ui-d6mq.onrender.com/register
       - key: ADMIN_BOOTSTRAP_EMAIL
         sync: false
       - key: ADMIN_BOOTSTRAP_PASSWORD

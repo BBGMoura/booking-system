@@ -1,12 +1,15 @@
-name: Push to Master CI/CD flow for booking-system
+name: Build and deploy
 
 on:
   push:
     branches: [ "master" ]
 
-jobs:
-  build_push_docker:
+env:
+  IMAGE: brunamoura/booking-system-image
 
+jobs:
+  build:
+    name: Build
     runs-on: ubuntu-latest
 
     steps:
@@ -20,13 +23,38 @@ jobs:
       - name: Build with Maven
         run: mvn clean install
 
+      # Every image is tagged with its commit SHA (what gets promoted and rolled back) and `dev`
+      # (what the dev service runs). `latest` is no longer pushed.
       - name: Build & Push Docker image
-        if: github.event_name == 'push'
         uses: mr-smithers-excellent/docker-build-push@v6
         with:
-          image: brunamoura/booking-system-image
-          tags: latest
+          image: ${{ env.IMAGE }}
+          tags: ${{ github.sha }},dev
+          addLatest: false
           registry: docker.io
           dockerfile: Dockerfile
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
+
+  dev:
+    name: Deploy to dev
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      # imgURL pins the deploy to this exact commit rather than whatever `dev` points to by then.
+      - name: Call the dev deploy hook
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACKEND_DEV }}
+        run: |
+          curl --fail --silent --show-error --request POST \
+            "${RENDER_DEPLOY_HOOK}&imgURL=docker.io%2F${IMAGE//\//%2F}%3A${GITHUB_SHA}"
+
+  # Waits for Bruna's approval in the `production` environment, then deploys this run's commit.
+  production:
+    name: Deploy to production
+    needs: dev
+    uses: ./.github/workflows/promote_to_production.yml
+    with:
+      sha: ${{ github.sha }}
+    secrets: inherit

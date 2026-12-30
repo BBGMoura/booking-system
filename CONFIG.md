@@ -42,12 +42,13 @@ prod: the prod workspace).
 | `EMAIL_ADDRESS` | Backend | `application-local.yaml` default; Render: backend service | `bookings@example.com` (default) | required | required | No |
 | `EMAIL_PASSWORD` | Backend | `application-local.yaml` default; Render: backend service (Resend API key) | `mailpit` (default, ignored by Mailpit) | required | required | secret |
 | `EMAIL_SMTP_SERVER` | Backend | `application-local.yaml` default; Render: backend service | `localhost` (default) | required (`smtp.resend.com`) | required (`smtp.resend.com`) | No |
-| `EMAIL_SMTP_PORT` | Backend | `application-local.yaml` default; Render: backend service | `1025` (default) | required (`465`) | required (`465`) | No |
+| `EMAIL_SMTP_PORT` | Backend | `application-local.yaml` default; Render: backend service | `1025` (default) | required (`2465`; Render's free plan blocks 25, 465 and 587) | required (`2465`) | No |
 | `EMAIL_SMTP_TRANSPORT_STRATEGY` | Backend | `application-local.yaml` default; Render: backend service | `SMTP` (default) | required (`SMTPS`) | required (`SMTPS`) | No |
 | `EMAIL_SMTP_USERNAME` | Backend | Render: backend service. Blank means the value of `EMAIL_ADDRESS` | blank | `resend` | `resend` | No |
 | `EMAIL_REPLY_TO` | Backend | Render: backend service | blank | optional | optional | No |
 | `ALLOWED_ORIGINS` | Backend | file default `http://localhost:3000` (`local`, `dev`); Render: backend service | `http://localhost:3000` (default) | the dev UI origin, plus PR previews if wanted | required: the prod UI origin only | No |
 | `PASSWORD_RESET_URL` | Backend | `application-local.yaml` default; Render: backend service | `http://localhost:3000/reset-password` (default) | required: the dev UI's `/reset-password` | required: the prod UI's `/reset-password` | No |
+| `REGISTRATION_URL` | Backend | `application-local.yaml` default; Render: backend service | `http://localhost:3000/register` (default) | required: the dev UI's `/register` | required: the prod UI's `/register` | No |
 | `ADMIN_BOOTSTRAP_EMAIL` | Backend | Render: backend service | optional | optional | set for the first deploy, then remove | No |
 | `ADMIN_BOOTSTRAP_PASSWORD` | Backend | Render: backend service | optional | optional | set for the first deploy, then remove | secret |
 | `JAVA_TOOL_OPTIONS` (JVM memory, e.g. `-Xmx384m`) | Backend | Render: backend service. Read by the JVM itself, not by the app; the `Dockerfile` sets no memory options | unset | set to fit the plan | set to fit the plan | No |
@@ -59,7 +60,9 @@ prod: the prod workspace).
 | `CI` | UI | Set by GitHub Actions; read by `playwright.config.ts` | — | — | — | No |
 | `DOCKER_USERNAME` | Backend CI | GitHub secret, booking-system repo (`push_master_docker.yml`) | — | used by CI | used by CI | secret |
 | `DOCKER_PASSWORD` | Backend CI | GitHub secret, booking-system repo (`push_master_docker.yml`) | — | used by CI | used by CI | secret |
-| Deploy hooks (names set by the deployment ticket) | CI | GitHub secrets | — | one per service | one per service | secret |
+| `RENDER_DEPLOY_HOOK_BACKEND_DEV` | Backend CI | GitHub secret, booking-system repo (`push_master_docker.yml`) | — | used by CI | — | secret |
+| `RENDER_DEPLOY_HOOK_BACKEND_PROD` | Backend CI | GitHub secret, booking-system repo, `production` environment (`promote_to_production.yml`) | — | — | used by CI | secret |
+| `RENDER_DEPLOY_HOOK_UI_PROD` | UI CI | GitHub secret, booking-ui repo, `production` environment (`promote_to_production.yml`) | — | — | used by CI | secret |
 | `PROD_DATABASE_URL` | Backup job | GitHub secret. **Not used by any workflow yet** | — | — | planned | secret |
 | `BACKUP_AGE_PUBLIC_KEY` | Backup job | GitHub secret. **Not used by any workflow yet** | — | — | planned | No (public key), but keep with the other backup secrets |
 

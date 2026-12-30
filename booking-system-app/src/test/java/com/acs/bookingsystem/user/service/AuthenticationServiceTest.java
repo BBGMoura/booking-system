@@ -113,7 +113,7 @@ class AuthenticationServiceTest {
     ReflectionTestUtils.setField(
         authenticationService, "passwordResetUrl", "https://ui.example.com/reset-password");
     User userWithPassword =
-        User.builder().email("test@example.com").password("$2a$10$hash").build();
+        User.builder().email("test@example.com").firstName("Ana").password("$2a$10$hash").build();
     when(userService.findUserByEmail("test@example.com")).thenReturn(Optional.of(userWithPassword));
     when(jwtUtil.generatePasswordResetToken(eq("test@example.com"), anyString()))
         .thenReturn("reset-token");
@@ -122,7 +122,7 @@ class AuthenticationServiceTest {
 
     verify(emailService)
         .sendPasswordResetEmail(
-            "test@example.com", "https://ui.example.com/reset-password?token=reset-token");
+            "test@example.com", "Ana", "https://ui.example.com/reset-password?token=reset-token");
   }
 
   @Test
@@ -138,7 +138,8 @@ class AuthenticationServiceTest {
 
     authenticationService.resetPassword("test@example.com");
 
-    verify(emailService).sendPasswordResetEmail(eq("test@example.com"), contains("reset-token"));
+    verify(emailService)
+        .sendPasswordResetEmail(eq("test@example.com"), any(), contains("reset-token"));
     verify(userService, never()).resetPassword(any(User.class), anyString());
   }
 
@@ -148,7 +149,7 @@ class AuthenticationServiceTest {
 
     authenticationService.resetPassword("unknown@example.com");
 
-    verify(emailService, never()).sendPasswordResetEmail(any(), any());
+    verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
     verify(jwtUtil, never()).generatePasswordResetToken(any(), any());
   }
 
@@ -159,7 +160,7 @@ class AuthenticationServiceTest {
 
     authenticationService.resetPassword("nopw@example.com");
 
-    verify(emailService, never()).sendPasswordResetEmail(any(), any());
+    verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
   }
 
   // --- confirmPasswordReset ---
