@@ -123,6 +123,11 @@ Feature: Recurring bookings
     And it doesn't count towards the admin's active recurring bookings
     # RecurringBookingIT.adminsRecurringClosedIsForTheStudio_blocksOthers_andIsNeverCounted
 
+  Scenario: A recurring Closed isn't held to the 5 dates
+    When an admin creates a daily recurring Closed for 14 days
+    Then all 14 dates are booked
+    # RecurringBookingScenariosIT.recurringClosedIsNotHeldToTheDateLimit
+
   Scenario: An admin's own room hire counts like anyone's
     When an admin creates a recurring Private lesson
     Then it is for the admin, priced at the floor fee, and counts as 1 active
@@ -176,6 +181,7 @@ Feature: Recurring bookings
       | there are 6 daily dates                      | 400    | INVALID_RECURRING_BOOKING_REQUEST | A recurring booking can have up to 5 dates. The last one can be <day>.  |
       | the daily end date is 20 years away          | 400    | INVALID_RECURRING_BOOKING_REQUEST |                                                                         |
       | an excluded date isn't one of the dates      | 400    | INVALID_RECURRING_BOOKING_REQUEST | <day> is not one of the dates in this recurring booking.                |
+      | a recurring Closed is longer than a year     | 400    | INVALID_RECURRING_BOOKING_REQUEST | Closed can repeat for up to a year. The last date can be <day>.         |
       | an excluded date is empty                    | 400    | VALIDATION_ERROR                  |                                                                         |
       | it starts before opening (08:00)             | 400    | BOOKING_TIME_INVALID              | Booking time is not within opening hours.                               |
       | the end time is before the start time        | 400    | BOOKING_TIME_INVALID              |                                                                         |

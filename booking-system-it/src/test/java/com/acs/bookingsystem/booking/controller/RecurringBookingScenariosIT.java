@@ -538,6 +538,29 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
     return send(HttpMethod.POST, BASE, token, request).getStatusCode();
   }
 
+  @Test
+  @DisplayName("A recurring Closed isn't held to the 5 dates")
+  void recurringClosedIsNotHeldToTheDateLimit() throws Exception {
+    LocalDate first = firstSaturdayOf(2059);
+    String request =
+        body(
+            "Two weeks off",
+            Room.ALEX_MOORE,
+            "UNAVAILABLE",
+            false,
+            "DAILY",
+            first,
+            first.plusDays(13),
+            "11:00",
+            "17:00",
+            "null");
+
+    ResponseEntity<String> response = send(HttpMethod.POST, BASE, token(Role.ROLE_ADMIN), request);
+
+    assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+    assertThat(json(response).get("booked")).hasSize(14);
+  }
+
   static Stream<Arguments> ruleBreakingRequests() {
     LocalDate first = firstSaturdayOf(2053);
     LocalDate monday = first.plusDays(2);
@@ -653,6 +676,26 @@ class RecurringBookingScenariosIT extends BaseIntegrationTest {
             400,
             "INVALID_RECURRING_BOOKING_REQUEST",
             DAY.format(first.plusDays(1)) + " is not one of the dates in this recurring booking."),
+        Arguments.of(
+            "a recurring Closed is longer than a year",
+            Role.ROLE_ADMIN,
+            body(
+                bad,
+                Room.ASTAIRE,
+                "UNAVAILABLE",
+                false,
+                "DAILY",
+                first,
+                first.plusYears(1).plusDays(1),
+                "11:00",
+                "17:00",
+                "null"),
+            400,
+            "INVALID_RECURRING_BOOKING_REQUEST",
+            "Closed can repeat for up to a year. The last date can be "
+                + DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK)
+                    .format(first.plusYears(1))
+                + "."),
         Arguments.of(
             "an excluded date is empty",
             Role.ROLE_USER,
