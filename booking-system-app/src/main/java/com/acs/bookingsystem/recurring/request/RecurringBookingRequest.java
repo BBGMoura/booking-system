@@ -23,7 +23,7 @@ public record RecurringBookingRequest(
     @NotNull LocalDate endDate,
     @NotNull LocalTime startTime,
     @NotNull LocalTime endTime,
-    List<LocalDate> excludedDates) {
+    List<@NotNull LocalDate> excludedDates) {
 
   // Trimmed here so the length limit and the stored name both ignore surrounding spaces.
   public RecurringBookingRequest {

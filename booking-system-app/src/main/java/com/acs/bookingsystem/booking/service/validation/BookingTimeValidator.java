@@ -40,11 +40,14 @@ public class BookingTimeValidator implements BookingValidatorRule {
       return failure("Booking duration must be in intervals of 5 minutes.");
     }
 
-    if (isNotSameDate(bookingRequest.dateFrom(), bookingRequest.dateTo())) {
+    OffsetDateTime localFrom = inStudioZone(bookingRequest.dateFrom());
+    OffsetDateTime localTo = inStudioZone(bookingRequest.dateTo());
+
+    if (isNotSameDate(localFrom, localTo)) {
       return failure("Booking must start and end on the same day.");
     }
 
-    if (isNotWithinOpeningHours(bookingRequest.dateFrom(), bookingRequest.dateTo())) {
+    if (isNotWithinOpeningHours(localFrom, localTo)) {
       return failure("Booking time is not within opening hours.");
     }
 
@@ -53,6 +56,11 @@ public class BookingTimeValidator implements BookingValidatorRule {
 
   private static Optional<ValidationFailure> failure(String message) {
     return Optional.of(new ValidationFailure(message, ErrorCode.BOOKING_TIME_INVALID));
+  }
+
+  // Jackson turns every request time into UTC, but opening hours are the studio's wall-clock times.
+  private OffsetDateTime inStudioZone(OffsetDateTime dateTime) {
+    return dateTime.atZoneSameInstant(scheduleProperties.getZone()).toOffsetDateTime();
   }
 
   private boolean endsBeforeStarts(OffsetDateTime dateFrom, OffsetDateTime dateTo) {

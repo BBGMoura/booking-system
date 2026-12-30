@@ -11,6 +11,7 @@ import jakarta.validation.Validator;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.Month;
+import java.util.Collections;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -85,5 +86,28 @@ class RecurringBookingRequestTest {
     assertThat(invalidFields(request))
         .containsExactlyInAnyOrder(
             "room", "classType", "frequency", "startDate", "endDate", "startTime", "endTime");
+  }
+
+  @Test
+  void aNullExcludedDate_isRejected() {
+    RecurringBookingRequest valid = withName("Practice");
+    RecurringBookingRequest request =
+        new RecurringBookingRequest(
+            valid.name(),
+            valid.room(),
+            valid.classType(),
+            valid.shareable(),
+            valid.frequency(),
+            valid.startDate(),
+            valid.endDate(),
+            valid.startTime(),
+            valid.endTime(),
+            Collections.singletonList(null));
+
+    assertThat(validator.validate(request))
+        .singleElement()
+        .satisfies(
+            violation ->
+                assertThat(violation.getPropertyPath().toString()).startsWith("excludedDates[0]"));
   }
 }
