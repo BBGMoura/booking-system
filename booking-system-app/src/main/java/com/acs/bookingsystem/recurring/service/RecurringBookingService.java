@@ -76,7 +76,16 @@ public class RecurringBookingService {
 
   /** What is already known about a request once every rule that doesn't need a booking passed. */
   private record Plan(
-      List<SeriesDate> dates, Set<LocalDate> excluded, DanceClass floorFee, boolean studioUse) {}
+      List<SeriesDate> dates, Set<LocalDate> excluded, DanceClass floorFee, boolean studioUse) {
+
+    List<LocalDate> datesToBook() {
+      return dates.stream()
+          .filter(seriesDate -> !seriesDate.closed())
+          .map(SeriesDate::date)
+          .filter(date -> !excluded.contains(date))
+          .toList();
+    }
+  }
 
   public RecurringLimits getLimits(User user) {
     return new RecurringLimits(
@@ -107,22 +116,6 @@ public class RecurringBookingService {
     return new RecurringBookingPreview(dates, prices.size(), total);
   }
 
-  private PreviewDate previewDate(
-      RecurringBookingRequest request, Plan plan, SeriesDate seriesDate) {
-    LocalDate date = seriesDate.date();
-    if (seriesDate.closed()) {
-      return PreviewDate.closed(date);
-    }
-    if (plan.excluded().contains(date)) {
-      return PreviewDate.excluded(date);
-    }
-    BookingRequest single = singleRequest(request, date);
-    return bookingValidator
-        .validate(single)
-        .map(failure -> PreviewDate.taken(date, failure))
-        .orElseGet(() -> PreviewDate.free(date, price(single, plan)));
-  }
-
   /**
    * Books every date that is free and skips the ones that clash. Throwing rolls everything back,
    * including the series, when no date at all could be booked.
@@ -143,41 +136,22 @@ public class RecurringBookingService {
     }
 
     User bookedFor = plan.studioUse() ? null : user;
-    RecurringBooking series =
-        recurringBookingRepository.save(
-            RecurringBooking.builder()
-                .name(request.name())
-                .room(request.room())
-                .bookingType(request.classType())
-                .shareable(request.shareable())
-                .frequency(request.frequency())
-                .startTime(request.startTime())
-                .endTime(request.endTime())
-                .startDate(request.startDate())
-                .endDate(request.endDate())
-                .excludedDates(new ArrayList<>(plan.excluded()))
-                .bookedFor(bookedFor)
-                .createdBy(user)
-                .build());
+    RecurringBooking series = saveSeries(request, plan, bookedFor, user);
 
     List<BookedDate> booked = new ArrayList<>();
     List<SkippedDate> skipped = new ArrayList<>();
-    for (SeriesDate seriesDate : plan.dates()) {
-      if (seriesDate.closed() || plan.excluded().contains(seriesDate.date())) {
-        continue;
-      }
-      BookingRequest single = singleRequest(request, seriesDate.date());
+    for (LocalDate date : plan.datesToBook()) {
+      BookingRequest single = singleRequest(request, date);
       // Each date is checked after the earlier ones are saved, so the series can't clash with
       // itself.
       Optional<ValidationFailure> failure = bookingValidator.validate(single);
       if (failure.isPresent()) {
-        skipped.add(
-            new SkippedDate(seriesDate.date(), failure.get().message(), failure.get().code()));
-      } else {
-        Booking booking =
-            bookingService.saveBooking(single, plan.floorFee(), bookedFor, user, series);
-        booked.add(new BookedDate(seriesDate.date(), booking.getUid()));
+        skipped.add(new SkippedDate(date, failure.get().message(), failure.get().code()));
+        continue;
       }
+      Booking booking =
+          bookingService.saveBooking(single, plan.floorFee(), bookedFor, user, series);
+      booked.add(new BookedDate(date, booking.getUid()));
     }
 
     if (booked.isEmpty()) {
@@ -187,6 +161,41 @@ public class RecurringBookingService {
     log.info("Created recurring booking {} with {} bookings", series.getUid(), booked.size());
     return new RecurringBookingResponse(
         RecurringBookingDTO.from(series), booked, skipped, new ArrayList<>(plan.excluded()));
+  }
+
+  private PreviewDate previewDate(
+      RecurringBookingRequest request, Plan plan, SeriesDate seriesDate) {
+    LocalDate date = seriesDate.date();
+    if (seriesDate.closed()) {
+      return PreviewDate.closed(date);
+    }
+    if (plan.excluded().contains(date)) {
+      return PreviewDate.excluded(date);
+    }
+    BookingRequest single = singleRequest(request, date);
+    return bookingValidator
+        .validate(single)
+        .map(failure -> PreviewDate.taken(date, failure))
+        .orElseGet(() -> PreviewDate.free(date, price(single, plan)));
+  }
+
+  private RecurringBooking saveSeries(
+      RecurringBookingRequest request, Plan plan, User bookedFor, User createdBy) {
+    return recurringBookingRepository.save(
+        RecurringBooking.builder()
+            .name(request.name())
+            .room(request.room())
+            .bookingType(request.classType())
+            .shareable(request.shareable())
+            .frequency(request.frequency())
+            .startTime(request.startTime())
+            .endTime(request.endTime())
+            .startDate(request.startDate())
+            .endDate(request.endDate())
+            .excludedDates(new ArrayList<>(plan.excluded()))
+            .bookedFor(bookedFor)
+            .createdBy(createdBy)
+            .build());
   }
 
   /** Runs every rule that doesn't depend on what is already booked, before any date is checked. */
