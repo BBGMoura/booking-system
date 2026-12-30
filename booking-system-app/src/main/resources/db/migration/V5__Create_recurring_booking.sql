@@ -40,8 +40,9 @@ ALTER TABLE recurring_booking ADD CONSTRAINT chk_recurring_booking_type
 ALTER TABLE recurring_booking ADD CONSTRAINT chk_recurring_booking_studio_has_no_person
     CHECK ((booking_type = 'UNAVAILABLE') = (booked_for_id IS NULL));
 
+-- Closed is exactly the rows with no person, by the check above.
 ALTER TABLE recurring_booking ADD CONSTRAINT chk_recurring_booking_closed_is_not_shared
-    CHECK (booking_type <> 'UNAVAILABLE' OR NOT shareable);
+    CHECK (booked_for_id IS NOT NULL OR NOT shareable);
 
 ALTER TABLE booking ADD COLUMN recurring_booking_id BIGINT;
 ALTER TABLE booking ADD CONSTRAINT fk_booking_recurring_booking
