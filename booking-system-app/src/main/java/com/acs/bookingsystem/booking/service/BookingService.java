@@ -191,14 +191,27 @@ public class BookingService {
     return danceClassService.getActiveDanceClass(type, bookedFor.getRole());
   }
 
-  /** Returns whether the cancellation is charged, i.e. late under the current window. */
+  /**
+   * Refuses a booking that has started: cancelling after the start is never late, so it would wipe
+   * the charge for a session that took place. Admins still can, to correct mistakes.
+   *
+   * @return whether the cancellation is charged, i.e. late under the current window
+   */
   @Transactional
   public boolean cancelBookingByUserId(UUID bookingUid, Long userId) {
     Booking booking =
         bookingRepository
             .findByUidAndBookedForIdForUpdate(bookingUid, userId)
             .orElseThrow(() -> bookingNotFound(bookingUid));
-    return cancel(booking, booking.getBookedFor());
+    // Read once so a booking that starts during the request can't pass this check and then be
+    // cancelled for free.
+    Instant now = clock.instant();
+    if (!booking.getBookedFrom().toInstant().isAfter(now)) {
+      throw new RequestException(
+          "This booking has already started, so it can't be cancelled.",
+          ErrorCode.INVALID_BOOKING_REQUEST);
+    }
+    return cancel(booking, booking.getBookedFor(), now);
   }
 
   /** Returns whether the cancellation is charged, i.e. late under the current window. */
@@ -209,16 +222,16 @@ public class BookingService {
         bookingRepository
             .findByUidForUpdate(bookingUid)
             .orElseThrow(() -> bookingNotFound(bookingUid));
-    return cancel(booking, admin);
+    return cancel(booking, admin, clock.instant());
   }
 
   @Transactional
   public void cancelAllBookingsByUserId(Long userId, User cancelledBy) {
-    log.debug("Cancelling all bookings for user {}", userId);
-    List<Booking> activeBookings = bookingRepository.findActiveBookingsByUserId(userId);
-    activeBookings.forEach(
+    log.debug("Cancelling upcoming bookings for user {}", userId);
+    List<Booking> upcomingBookings = bookingRepository.findUpcomingBookingsByUserId(userId);
+    upcomingBookings.forEach(
         b -> bookingStatusService.save(b, cancelledBy, BookingStatusType.CANCELLED));
-    log.debug("Cancelled {} bookings for user {}", activeBookings.size(), userId);
+    log.debug("Cancelled {} bookings for user {}", upcomingBookings.size(), userId);
   }
 
   private Page<BookingWithStatus> findFiltered(
@@ -267,7 +280,8 @@ public class BookingService {
     return resolveFloorFee(request.classType(), request.isShareable(), bookedFor, createdBy);
   }
 
-  private boolean cancel(Booking booking, User cancelledBy) {
+  // cancelledAt is passed in so the stored cancellation time and the charged answer can't disagree.
+  private boolean cancel(Booking booking, User cancelledBy, Instant cancelledAt) {
     // A second CANCELLED row would give invoicing a later cancellation time to read, which could
     // turn a free cancellation into a late one. The caller has locked the booking's row, so a
     // concurrent cancel waits here and then sees CANCELLED.
@@ -275,8 +289,6 @@ public class BookingService {
       throw new RequestException(
           "This booking is already cancelled.", ErrorCode.INVALID_BOOKING_REQUEST);
     }
-    // Read once so the stored cancellation time and the charged answer can't disagree.
-    Instant cancelledAt = clock.instant();
     bookingStatusService.save(booking, cancelledBy, BookingStatusType.CANCELLED, cancelledAt);
     if (booking.isForStudio()) {
       return false;

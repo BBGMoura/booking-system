@@ -21,6 +21,7 @@ import com.acs.bookingsystem.settings.service.StudioSettingsService;
 import com.acs.bookingsystem.user.entity.User;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -70,20 +71,21 @@ public class InvoiceService {
             user.getId(), start, InvoiceKind.FINAL)) {
       return Optional.empty();
     }
-    List<Booking> bookings =
-        bookingRepository.findUnchargedStartingFrom(user.getId(), startOfDay(start));
-    return createInvoice(user, start, today, InvoiceKind.FINAL, bookings);
+    return createInvoice(
+        user, start, today, InvoiceKind.FINAL, bookingRepository.findUncharged(user.getId()));
   }
 
   /**
-   * Makes one monthly charge for every booking for {@code user} that started in the period and is
-   * not already charged. Returns empty when nothing is owed.
+   * Makes one monthly charge for every booking for {@code user} that started by the end of the
+   * period and is not already charged. That includes bookings from before the period that no
+   * earlier invoice could have seen, such as one added after its month was invoiced. Returns empty
+   * when nothing is owed.
    */
   @Transactional
   public Optional<Invoice> buildInvoice(User user, LocalDate periodStart, LocalDate periodEnd) {
     List<Booking> bookings =
-        bookingRepository.findUnchargedStartingBetween(
-            user.getId(), startOfDay(periodStart), startOfDay(periodEnd.plusDays(1)));
+        bookingRepository.findUnchargedStartingBefore(
+            user.getId(), startOfDay(periodEnd.plusDays(1)));
     return createInvoice(user, periodStart, periodEnd, InvoiceKind.MONTHLY, bookings);
   }
 
@@ -106,9 +108,17 @@ public class InvoiceService {
       InvoiceKind kind,
       List<Booking> bookings) {
     StudioSettings settings = settingsService.getSettings();
+    OffsetDateTime periodStartsAt = startOfDay(periodStart);
+    Instant lastIssuedAt =
+        invoiceRepository
+            .findFirstByUserIdOrderByPeriodEndDesc(user.getId())
+            .map(last -> last.getIssuedAt().toInstant())
+            .orElse(Instant.MIN);
     List<InvoiceCharge> charges = new ArrayList<>();
     for (Booking booking : bookings) {
-      chargeKind(booking, settings.getCancellationWindowHours())
+      Instant alreadyJudgedUntil =
+          booking.getBookedFrom().isBefore(periodStartsAt) ? lastIssuedAt : Instant.MIN;
+      chargeKind(booking, settings.getCancellationWindowHours(), alreadyJudgedUntil)
           .ifPresent(
               chargeKind ->
                   charges.add(
@@ -145,15 +155,22 @@ public class InvoiceService {
     return Optional.of(invoice);
   }
 
-  private Optional<InvoiceChargeKind> chargeKind(Booking booking, int windowHours) {
+  /**
+   * @param alreadyJudgedUntil cancellations up to this moment were weighed by an earlier invoice.
+   *     They stay free even if the window has been made longer since.
+   */
+  private Optional<InvoiceChargeKind> chargeKind(
+      Booking booking, int windowHours, Instant alreadyJudgedUntil) {
     Optional<BookingStatus> latest = bookingStatusRepository.findLatestByBookingId(booking.getId());
     if (latest.isEmpty() || latest.get().getStatus() != BookingStatusType.CANCELLED) {
       return Optional.of(InvoiceChargeKind.SESSION);
     }
     // The cancellation time is the CANCELLED row's, as it was when the cancel was made.
+    Instant cancelledAt = latest.get().getCreatedOn();
     boolean late =
-        LateCancellationRule.isLate(
-            booking.getBookedFrom().toInstant(), latest.get().getCreatedOn(), windowHours);
+        cancelledAt.isAfter(alreadyJudgedUntil)
+            && LateCancellationRule.isLate(
+                booking.getBookedFrom().toInstant(), cancelledAt, windowHours);
     return late ? Optional.of(InvoiceChargeKind.LATE_CANCELLATION) : Optional.empty();
   }
 

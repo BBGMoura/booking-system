@@ -102,7 +102,7 @@ class InvoiceServiceTest {
   }
 
   private void bookingsInPeriod(Booking... bookings) {
-    when(bookingRepository.findUnchargedStartingBetween(eq(7L), any(), any()))
+    when(bookingRepository.findUnchargedStartingBefore(eq(7L), any()))
         .thenReturn(List.of(bookings));
   }
 
@@ -120,10 +120,7 @@ class InvoiceServiceTest {
     service.buildInvoice(user, LocalDate.of(2027, 1, 1), LocalDate.of(2027, 1, 31));
 
     verify(bookingRepository)
-        .findUnchargedStartingBetween(
-            7L,
-            OffsetDateTime.parse("2027-01-01T00:00:00Z"),
-            OffsetDateTime.parse("2027-02-01T00:00:00Z"));
+        .findUnchargedStartingBefore(7L, OffsetDateTime.parse("2027-02-01T00:00:00Z"));
   }
 
   @Test
@@ -133,10 +130,8 @@ class InvoiceServiceTest {
     service.buildInvoice(user, LocalDate.of(2027, 6, 1), LocalDate.of(2027, 6, 30));
 
     verify(bookingRepository)
-        .findUnchargedStartingBetween(
-            eq(7L),
-            argThat(t -> t.toInstant().equals(Instant.parse("2027-05-31T23:00:00Z"))),
-            argThat(t -> t.toInstant().equals(Instant.parse("2027-06-30T23:00:00Z"))));
+        .findUnchargedStartingBefore(
+            eq(7L), argThat(t -> t.toInstant().equals(Instant.parse("2027-06-30T23:00:00Z"))));
   }
 
   @Test
@@ -234,17 +229,17 @@ class InvoiceServiceTest {
 
   @Test
   void theMonthlyPeriodStartsTheDayAfterTheLastInvoiceAndEndsTheDayBeforeBillingDay() {
-    Invoice last = Invoice.builder().periodEnd(LocalDate.of(2027, 1, 14)).build();
-    when(invoiceRepository.findFirstByUserIdOrderByPeriodEndDesc(7L)).thenReturn(Optional.of(last));
-    bookingsInPeriod();
+    lastInvoice(LocalDate.of(2027, 1, 14), "2027-01-15T02:00:00Z");
+    Booking b = booking(1, "2027-01-20T10:00:00Z", "20.00");
+    bookingsInPeriod(b);
+    status(b, BookingStatusType.BOOKED, "2027-01-01T10:00:00Z");
 
-    service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 15));
+    Invoice invoice = service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 15)).get();
 
     verify(bookingRepository)
-        .findUnchargedStartingBetween(
-            7L,
-            OffsetDateTime.parse("2027-01-15T00:00:00Z"),
-            OffsetDateTime.parse("2027-02-15T00:00:00Z"));
+        .findUnchargedStartingBefore(7L, OffsetDateTime.parse("2027-02-15T00:00:00Z"));
+    assertThat(invoice.getPeriodStart()).isEqualTo(LocalDate.of(2027, 1, 15));
+    assertThat(invoice.getPeriodEnd()).isEqualTo(LocalDate.of(2027, 2, 14));
   }
 
   @Test
@@ -252,15 +247,16 @@ class InvoiceServiceTest {
     when(invoiceRepository.findFirstByUserIdOrderByPeriodEndDesc(7L)).thenReturn(Optional.empty());
     when(bookingRepository.findFirstBookedFrom(7L))
         .thenReturn(Optional.of(OffsetDateTime.parse("2027-01-10T18:00:00Z")));
-    bookingsInPeriod();
+    Booking b = booking(1, "2027-01-10T18:00:00Z", "20.00");
+    bookingsInPeriod(b);
+    status(b, BookingStatusType.BOOKED, "2027-01-01T10:00:00Z");
 
-    service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 15));
+    Invoice invoice = service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 15)).get();
 
     verify(bookingRepository)
-        .findUnchargedStartingBetween(
-            7L,
-            OffsetDateTime.parse("2027-01-10T00:00:00Z"),
-            OffsetDateTime.parse("2027-02-15T00:00:00Z"));
+        .findUnchargedStartingBefore(7L, OffsetDateTime.parse("2027-02-15T00:00:00Z"));
+    assertThat(invoice.getPeriodStart()).isEqualTo(LocalDate.of(2027, 1, 10));
+    assertThat(invoice.getPeriodEnd()).isEqualTo(LocalDate.of(2027, 2, 14));
   }
 
   @Test
@@ -271,7 +267,7 @@ class InvoiceServiceTest {
     assertThat(service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 1))).isEmpty();
 
     verify(bookingRepository, org.mockito.Mockito.never())
-        .findUnchargedStartingBetween(any(), any(), any());
+        .findUnchargedStartingBefore(any(), any());
   }
 
   @Test
@@ -285,16 +281,13 @@ class InvoiceServiceTest {
 
   @Test
   void theFinalInvoiceRunsToTodayAndIncludesLaterBookingsThatWereCancelledLate() {
-    Invoice last = Invoice.builder().periodEnd(LocalDate.of(2027, 1, 14)).build();
-    when(invoiceRepository.findFirstByUserIdOrderByPeriodEndDesc(7L)).thenReturn(Optional.of(last));
+    lastInvoice(LocalDate.of(2027, 1, 14), "2027-01-15T02:00:00Z");
     Booking upcoming = booking(1, "2027-02-01T12:00:00Z", "20.00");
-    when(bookingRepository.findUnchargedStartingFrom(eq(7L), any())).thenReturn(List.of(upcoming));
+    when(bookingRepository.findUncharged(7L)).thenReturn(List.of(upcoming));
     status(upcoming, BookingStatusType.CANCELLED, "2027-02-01T02:00:00Z");
 
     Invoice invoice = service.issueFinalInvoice(user).get();
 
-    verify(bookingRepository)
-        .findUnchargedStartingFrom(7L, OffsetDateTime.parse("2027-01-15T00:00:00Z"));
     assertThat(invoice.getKind()).isEqualTo(InvoiceKind.FINAL);
     assertThat(invoice.getPeriodStart()).isEqualTo(LocalDate.of(2027, 1, 15));
     assertThat(invoice.getPeriodEnd()).isEqualTo(LocalDate.of(2027, 2, 1));
@@ -303,12 +296,61 @@ class InvoiceServiceTest {
 
   @Test
   void aFinalInvoiceIsNotMadeTwiceForTheSamePeriodStart() {
-    Invoice last = Invoice.builder().periodEnd(LocalDate.of(2027, 1, 14)).build();
-    when(invoiceRepository.findFirstByUserIdOrderByPeriodEndDesc(7L)).thenReturn(Optional.of(last));
+    lastInvoice(LocalDate.of(2027, 1, 14), "2027-01-15T02:00:00Z");
     when(invoiceRepository.existsByUserIdAndPeriodStartAndKind(
             7L, LocalDate.of(2027, 1, 15), InvoiceKind.FINAL))
         .thenReturn(true);
 
     assertThat(service.issueFinalInvoice(user)).isEmpty();
+  }
+
+  private void lastInvoice(LocalDate periodEnd, String issuedAt) {
+    when(invoiceRepository.findFirstByUserIdOrderByPeriodEndDesc(7L))
+        .thenReturn(
+            Optional.of(
+                Invoice.builder()
+                    .periodEnd(periodEnd)
+                    .issuedAt(OffsetDateTime.parse(issuedAt))
+                    .build()));
+  }
+
+  @Test
+  void aSessionFromBeforeThePeriodThatWasNeverChargedIsPickedUp() {
+    lastInvoice(LocalDate.of(2026, 12, 31), "2027-01-01T02:00:00Z");
+    Booking backdated = booking(1, "2026-12-20T10:00:00Z", "20.00");
+    bookingsInPeriod(backdated);
+    status(backdated, BookingStatusType.BOOKED, "2027-01-05T10:00:00Z");
+
+    Invoice invoice = service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 1)).get();
+
+    assertThat(savedCharges())
+        .singleElement()
+        .satisfies(c -> assertThat(c.getKind()).isEqualTo(InvoiceChargeKind.SESSION));
+    assertThat(invoice.getPeriodStart()).isEqualTo(LocalDate.of(2027, 1, 1));
+  }
+
+  @Test
+  void raisingTheWindowDoesNotChargeACancellationAnEarlierInvoiceLetGo() {
+    settingsService.getSettings().setCancellationWindowHours(48);
+    lastInvoice(LocalDate.of(2026, 12, 31), "2027-01-01T02:00:00Z");
+    Booking old = booking(1, "2026-12-20T10:00:00Z", "20.00");
+    bookingsInPeriod(old);
+    status(old, BookingStatusType.CANCELLED, "2026-12-18T22:00:00Z");
+
+    assertThat(service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 1))).isEmpty();
+  }
+
+  @Test
+  void aLateCancellationMadeAfterAFinalInvoiceOnTheSameDayIsPickedUp() {
+    lastInvoice(LocalDate.of(2027, 1, 15), "2027-01-15T10:00:00Z");
+    Booking rebooked = booking(1, "2027-01-15T18:00:00Z", "20.00");
+    bookingsInPeriod(rebooked);
+    status(rebooked, BookingStatusType.CANCELLED, "2027-01-15T12:00:00Z");
+
+    service.issueMonthlyInvoice(user, LocalDate.of(2027, 2, 1));
+
+    assertThat(savedCharges())
+        .singleElement()
+        .satisfies(c -> assertThat(c.getKind()).isEqualTo(InvoiceChargeKind.LATE_CANCELLATION));
   }
 }

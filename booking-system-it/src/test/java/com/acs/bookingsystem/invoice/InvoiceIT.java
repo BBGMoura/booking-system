@@ -259,4 +259,57 @@ class InvoiceIT extends BaseIntegrationTest {
     assertThat(numbers).doesNotHaveDuplicates();
     assertThat(numbers.getLast() - numbers.getFirst()).isEqualTo(people - 1);
   }
+
+  @Test
+  void aBookingAddedToAnInvoicedMonthGoesOnTheNextInvoice() {
+    User fred = saveUser(Role.ROLE_USER);
+    saveBooking(fred, fred, january(5, 10), "20.00", null);
+    saveBooking(fred, fred, january(12, 10), "20.00", "2026-01-01T08:00:00Z");
+    billingService.run(AFTER_JANUARY);
+    saveBooking(fred, fred, january(20, 10), "15.00", null);
+
+    billingService.run(LocalDate.of(2026, 3, 1));
+    billingService.run(LocalDate.of(2026, 4, 1));
+
+    List<Invoice> invoices = invoicesOf(fred);
+    assertThat(invoices)
+        .extracting(i -> i.getTotal().toPlainString())
+        .containsExactlyInAnyOrder("20.00", "15.00");
+  }
+
+  @Test
+  void aBookingMadeAfterReenablingOnTheSameDayGoesOnTheNextInvoice() {
+    User fred = saveUser(Role.ROLE_USER);
+    saveBooking(fred, fred, january(5, 10), "20.00", null);
+    userService.disableUser(fred);
+    Invoice fin = invoicesOf(fred).getFirst();
+    OffsetDateTime sameDay = fin.getPeriodEnd().atTime(12, 0).atOffset(ZoneOffset.UTC);
+    saveBooking(fred, fred, sameDay, "15.00", null);
+
+    billingService.run(fin.getPeriodEnd().plusDays(2));
+
+    assertThat(invoicesOf(fred))
+        .extracting(i -> i.getKind() + " " + i.getTotal().toPlainString())
+        .containsExactlyInAnyOrder("FINAL 20.00", "MONTHLY 15.00");
+  }
+
+  @Test
+  void disablingDuringASessionKeepsTheSessionAndChargesIt() {
+    User fred = saveUser(Role.ROLE_USER);
+    OffsetDateTime started =
+        OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(30).truncatedTo(ChronoUnit.MINUTES);
+    Booking inProgress = saveBooking(fred, fred, started, "20.00", null);
+
+    userService.disableUser(fred);
+
+    assertThat(bookingStatusRepository.findLatestStatusByBookingId(inProgress.getId()))
+        .contains(BookingStatusType.BOOKED);
+    assertThat(invoicesOf(fred))
+        .singleElement()
+        .satisfies(
+            i -> {
+              assertThat(i.getKind()).isEqualTo(InvoiceKind.FINAL);
+              assertThat(i.getTotal()).isEqualByComparingTo("20.00");
+            });
+  }
 }

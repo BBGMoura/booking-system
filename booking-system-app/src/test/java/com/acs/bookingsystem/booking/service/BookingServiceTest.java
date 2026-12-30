@@ -36,6 +36,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -437,6 +439,30 @@ class BookingServiceTest {
     verify(bookingStatusService, never()).save(any(), any(), any(), any());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"2025-06-01T10:00:00Z", "2025-06-01T09:30:00Z", "2025-05-20T10:00:00Z"})
+  void givenBookingHasStarted_whenCancelByUserId_thenThrowsAndNothingIsSaved(String start) {
+    when(bookingRepository.findByUidAndBookedForIdForUpdate(BOOKING_UID, USER_ID))
+        .thenReturn(
+            Optional.of(
+                Booking.builder().bookedFor(user).bookedFrom(OffsetDateTime.parse(start)).build()));
+
+    assertThatThrownBy(() -> bookingService.cancelBookingByUserId(BOOKING_UID, USER_ID))
+        .isInstanceOf(RequestException.class)
+        .hasMessage("This booking has already started, so it can't be cancelled.");
+    verify(bookingStatusService, never()).save(any(), any(), any(), any());
+  }
+
+  @Test
+  void givenBookingHasStarted_whenAdminCancels_thenCancelsWithoutCharging() {
+    Booking past = bookingStartingAt("2025-05-20T10:00:00Z");
+    when(bookingRepository.findByUidForUpdate(BOOKING_UID)).thenReturn(Optional.of(past));
+    when(settingsService.getSettings()).thenReturn(settingsWithWindow(24));
+
+    assertThat(bookingService.cancelBooking(BOOKING_UID, admin)).isFalse();
+    verify(bookingStatusService).save(past, admin, BookingStatusType.CANCELLED, clock.instant());
+  }
+
   // --- cancelBooking (admin) ---
 
   @Test
@@ -476,7 +502,7 @@ class BookingServiceTest {
   void
       givenUserId_whenCancelAllBookings_thenInsertsCancelledForEachActiveBookingWithAdminAsCreatedBy() {
     Booking booking2 = Booking.builder().uid(UUID.randomUUID()).bookedFor(user).build();
-    when(bookingRepository.findActiveBookingsByUserId(USER_ID))
+    when(bookingRepository.findUpcomingBookingsByUserId(USER_ID))
         .thenReturn(List.of(booking, booking2));
 
     bookingService.cancelAllBookingsByUserId(USER_ID, admin);
