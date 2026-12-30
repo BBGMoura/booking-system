@@ -98,27 +98,6 @@ public class BookingService {
         BookingSpecifications.forUserUid(userUid), page, size, status, dateFrom, dateTo, order);
   }
 
-  private Page<BookingWithStatus> findFiltered(
-      Specification<Booking> userSpec,
-      int page,
-      int size,
-      BookingStatusType status,
-      OffsetDateTime dateFrom,
-      OffsetDateTime dateTo,
-      Sort.Direction order) {
-    Sort.Direction direction = order != null ? order : Sort.Direction.DESC;
-    Pageable pageable = PageRequest.of(page, size, Sort.by(direction, "bookedFrom"));
-
-    Specification<Booking> spec =
-        Specification.where(userSpec)
-            .and(BookingSpecifications.hasLatestStatus(status))
-            .and(BookingSpecifications.inRange(dateFrom, dateTo));
-
-    return bookingRepository
-        .findAll(spec, pageable)
-        .map(b -> new BookingWithStatus(b, bookingStatusService.resolveStatus(b)));
-  }
-
   public List<BookingWithStatus> getBookingsByRoomAndDates(
       Room room, OffsetDateTime dateFrom, OffsetDateTime dateTo) {
     return bookingRepository
@@ -152,22 +131,6 @@ public class BookingService {
   public BookingWithStatus createBooking(
       BookingRequest bookingRequest, User bookedFor, User createdBy) {
     return create(bookingRequest, bookedFor, createdBy);
-  }
-
-  // Both public overloads call this rather than each other: a call through `this` skips the
-  // transactional proxy, so only the outer method's @Transactional would apply.
-  private BookingWithStatus create(BookingRequest bookingRequest, User bookedFor, User createdBy) {
-    log.info("Creating booking made by user with uid {}", createdBy.getUid());
-
-    DanceClass floorFee = resolveFloorFee(bookingRequest, bookedFor, createdBy);
-
-    advisoryLockRepository.acquireRoomLock(bookingRequest.room());
-
-    validateOrThrow(bookingRequest);
-
-    Booking booking = saveBooking(bookingRequest, floorFee, bookedFor, createdBy, null);
-    log.info("Created booking {}", booking.getUid());
-    return new BookingWithStatus(booking, BookingStatusType.BOOKED);
   }
 
   /**
@@ -206,15 +169,6 @@ public class BookingService {
 
     bookingStatusService.save(booking, createdBy, BookingStatusType.BOOKED);
     return booking;
-  }
-
-  private DanceClass resolveFloorFee(BookingRequest request, User user) {
-    return resolveFloorFee(request, user, user);
-  }
-
-  /** Returns the floor fee that prices a room hire booking, or null for studio use. */
-  private DanceClass resolveFloorFee(BookingRequest request, User bookedFor, User createdBy) {
-    return resolveFloorFee(request.classType(), request.isShareable(), bookedFor, createdBy);
   }
 
   /** Returns the floor fee that prices room hire of this type, or null for studio use. */
@@ -258,6 +212,61 @@ public class BookingService {
     return cancel(booking, admin);
   }
 
+  @Transactional
+  public void cancelAllBookingsByUserId(Long userId, User cancelledBy) {
+    log.debug("Cancelling all bookings for user {}", userId);
+    List<Booking> activeBookings = bookingRepository.findActiveBookingsByUserId(userId);
+    activeBookings.forEach(
+        b -> bookingStatusService.save(b, cancelledBy, BookingStatusType.CANCELLED));
+    log.debug("Cancelled {} bookings for user {}", activeBookings.size(), userId);
+  }
+
+  private Page<BookingWithStatus> findFiltered(
+      Specification<Booking> userSpec,
+      int page,
+      int size,
+      BookingStatusType status,
+      OffsetDateTime dateFrom,
+      OffsetDateTime dateTo,
+      Sort.Direction order) {
+    Sort.Direction direction = order != null ? order : Sort.Direction.DESC;
+    Pageable pageable = PageRequest.of(page, size, Sort.by(direction, "bookedFrom"));
+
+    Specification<Booking> spec =
+        Specification.where(userSpec)
+            .and(BookingSpecifications.hasLatestStatus(status))
+            .and(BookingSpecifications.inRange(dateFrom, dateTo));
+
+    return bookingRepository
+        .findAll(spec, pageable)
+        .map(b -> new BookingWithStatus(b, bookingStatusService.resolveStatus(b)));
+  }
+
+  // Both public overloads call this rather than each other: a call through `this` skips the
+  // transactional proxy, so only the outer method's @Transactional would apply.
+  private BookingWithStatus create(BookingRequest bookingRequest, User bookedFor, User createdBy) {
+    log.info("Creating booking made by user with uid {}", createdBy.getUid());
+
+    DanceClass floorFee = resolveFloorFee(bookingRequest, bookedFor, createdBy);
+
+    advisoryLockRepository.acquireRoomLock(bookingRequest.room());
+
+    validateOrThrow(bookingRequest);
+
+    Booking booking = saveBooking(bookingRequest, floorFee, bookedFor, createdBy, null);
+    log.info("Created booking {}", booking.getUid());
+    return new BookingWithStatus(booking, BookingStatusType.BOOKED);
+  }
+
+  private DanceClass resolveFloorFee(BookingRequest request, User user) {
+    return resolveFloorFee(request, user, user);
+  }
+
+  /** Returns the floor fee that prices a room hire booking, or null for studio use. */
+  private DanceClass resolveFloorFee(BookingRequest request, User bookedFor, User createdBy) {
+    return resolveFloorFee(request.classType(), request.isShareable(), bookedFor, createdBy);
+  }
+
   private boolean cancel(Booking booking, User cancelledBy) {
     // A second CANCELLED row would give invoicing a later cancellation time to read, which could
     // turn a free cancellation into a late one. The caller has locked the booking's row, so a
@@ -276,15 +285,6 @@ public class BookingService {
         booking.getBookedFrom().toInstant(),
         cancelledAt,
         settingsService.getSettings().getCancellationWindowHours());
-  }
-
-  @Transactional
-  public void cancelAllBookingsByUserId(Long userId, User cancelledBy) {
-    log.debug("Cancelling all bookings for user {}", userId);
-    List<Booking> activeBookings = bookingRepository.findActiveBookingsByUserId(userId);
-    activeBookings.forEach(
-        b -> bookingStatusService.save(b, cancelledBy, BookingStatusType.CANCELLED));
-    log.debug("Cancelled {} bookings for user {}", activeBookings.size(), userId);
   }
 
   private void validateOrThrow(BookingRequest bookingRequest) {
